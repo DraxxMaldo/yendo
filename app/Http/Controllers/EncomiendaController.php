@@ -12,6 +12,7 @@ use App\Models\EmpleadoSucursal;
 use App\Models\CatalogoPrecio;
 use App\Models\Bitacora;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 
@@ -109,6 +110,7 @@ class EncomiendaController extends Controller
                 ],
                 'valor_declarado_producto' => ['required', 'numeric', 'min:0'],
                 'es_pago_contraentrega'    => ['required', 'boolean'],
+                'fecha_dispositivo'        => ['nullable', 'date'],
             ], [
                 'id_precios.*.exists' => 'Una o más tarifas no pertenecen a tu empresa o se encuentran inactivas. Actualiza el formulario e inténtalo nuevamente.',
                 'id_establecimiento_destino.exists' => 'El establecimiento de destino seleccionado no pertenece a tu empresa.',
@@ -148,16 +150,70 @@ class EncomiendaController extends Controller
                 return back()->with('error', 'No existen conceptos financieros registrados en el sistema. Contacta al administrador.');
             }
 
-            DB::beginTransaction();
-
             // Generar código único y armar datos (asignamos el primer id_precio al campo principal de encomienda)
             $codigoUnicoSeguro = self::generarCodigoUnico();
+
+            // Intentar obtener primero la hora de internet para El Salvador.
+            $fechaHoraRegistro = null;
+
+            try {
+                $respuestaHora = Http::acceptJson()
+                    ->connectTimeout(1)
+                    ->timeout(2)
+                    ->get('https://timeapi.io/api/Time/current/zone', [
+                        'timeZone' => 'America/El_Salvador',
+                    ]);
+
+                $fechaHoraInternet = $respuestaHora->json('dateTime');
+                $zonaHorariaInternet = $respuestaHora->json('timeZone');
+
+                if (
+                    $respuestaHora->successful()
+                    && $zonaHorariaInternet === 'America/El_Salvador'
+                    && is_string($fechaHoraInternet)
+                    && $fechaHoraInternet !== ''
+                ) {
+                    try {
+                        $fechaHoraRegistro = Carbon::parse($fechaHoraInternet, 'America/El_Salvador');
+                    } catch (\Throwable $e) {
+                        $fechaHoraRegistro = null;
+                    }
+                }
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                // Si no hay conexión, se utilizará la hora enviada por el dispositivo como respaldo.
+                $fechaHoraRegistro = null;
+            }
+
+            // Si internet falla o devuelve una respuesta inválida, utilizar la fecha del dispositivo.
+            if (!$fechaHoraRegistro) {
+                $fechaHoraDispositivo = $request->input('fecha_dispositivo');
+
+                if (is_string($fechaHoraDispositivo) && $fechaHoraDispositivo !== '') {
+                    try {
+                        $fechaHoraRegistro = Carbon::parse(
+                            $fechaHoraDispositivo,
+                            'UTC'
+                        )->setTimezone('America/El_Salvador');
+                    } catch (\Throwable $e) {
+                        $fechaHoraRegistro = null;
+                    }
+                }
+            }
+
+            // No registrar sin una fecha válida obtenida de alguna de las dos fuentes.
+            if (!$fechaHoraRegistro) {
+                return back()
+                    ->withInput()
+                    ->with('error', 'No fue posible obtener una fecha y hora válida desde internet ni desde tu dispositivo. Comprueba el reloj del equipo e inténtalo nuevamente.');
+            }
+
+            DB::beginTransaction();
 
             $request->merge([
                 'codigo_rastreo'            => $codigoUnicoSeguro,
                 'id_establecimiento_origen' => $empleadoSucursal->id_establecimiento,
                 'id_precio'                 => $request->id_precios[0],
-                'fecha_ingreso'             => Carbon::now()
+                'fecha_ingreso'             => $fechaHoraRegistro
             ]);
 
             $datosValidados = Encomienda::rules($request->all());
@@ -170,7 +226,7 @@ class EncomiendaController extends Controller
                 'id_encomienda'     => $encomienda->id_encomienda,
                 'id_concepto'       => $conceptoFinanciero->id_concepto,
                 'monto'             => $montoTotalTransaccion,
-                'fecha_transaccion' => Carbon::now(),
+                'fecha_transaccion' => $fechaHoraRegistro,
                 'id_usuario_cajero' => $usuario->id_usuario,
             ]);
 
