@@ -43,7 +43,11 @@ class EncomiendaController extends Controller
                 ->get();
         }
 
-        $establecimientos = Establecimiento::all();
+        // Mostrar como destinos únicamente los establecimientos de la empresa del cajero.
+        $establecimientos = collect();
+        if ($idAfiliadoDueño) {
+            $establecimientos = Establecimiento::where('id_usuario', $idAfiliadoDueño)->get();
+        }
         $tiposEnvio = TipoEnvio::all();
         $remitentes = UsuarioCredencial::all();
 
@@ -96,10 +100,18 @@ class EncomiendaController extends Controller
                             ->where('estado', true);
                     }),
                 ],
+                'id_establecimiento_destino' => [
+                    'nullable',
+                    'integer',
+                    Rule::exists('establecimientos', 'id_establecimiento')->where(function ($query) use ($idAfiliadoDueño) {
+                        $query->where('id_usuario', $idAfiliadoDueño);
+                    }),
+                ],
                 'valor_declarado_producto' => ['required', 'numeric', 'min:0'],
                 'es_pago_contraentrega'    => ['required', 'boolean'],
             ], [
                 'id_precios.*.exists' => 'Una o más tarifas no pertenecen a tu empresa o se encuentran inactivas. Actualiza el formulario e inténtalo nuevamente.',
+                'id_establecimiento_destino.exists' => 'El establecimiento de destino seleccionado no pertenece a tu empresa.',
             ]);
 
             // Sumar únicamente tarifas que sigan perteneciendo al afiliado y estén activas.
