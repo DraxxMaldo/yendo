@@ -26,6 +26,25 @@
     {{-- Conserva .main-header .navbar .navbar-expand (AdminLTE las necesita). Estilos en public/css/barra-superior.css --}}
     <nav class="main-header navbar navbar-expand" id="main-header" aria-label="Barra superior">
 
+        @php
+            $usuarioActual = Auth::user();
+            $nombreEmpresaUsuario = null;
+
+            if ($usuarioActual) {
+                if ((int) $usuarioActual->id_rol === 2) {
+                    // El afiliado obtiene el nombre comercial de su propio perfil.
+                    $nombreEmpresaUsuario = $usuarioActual->perfil?->nombre_negocio;
+                } else {
+                    // El personal obtiene la empresa desde el establecimiento que tiene asignado.
+                    $nombreEmpresaUsuario = $usuarioActual->empleadoSucursal?->establecimiento?->creador?->perfil?->nombre_negocio;
+                }
+            }
+
+            $nombreEmpresaUsuario = is_string($nombreEmpresaUsuario)
+                ? trim($nombreEmpresaUsuario)
+                : null;
+        @endphp
+
         {{-- Izquierda: botón del sidebar --}}
         <ul class="navbar-nav" id="topbar-left-nav">
             <li class="nav-item" id="sidebar-toggle-item">
@@ -35,6 +54,24 @@
                 </a>
             </li>
         </ul>
+
+        {{-- Empresa del usuario autenticado (solo si pertenece a una empresa) --}}
+        @if($nombreEmpresaUsuario)
+            <ul class="navbar-nav" id="topbar-company-nav">
+                <li class="nav-item" id="topbar-company-item">
+                    <div class="topbar-company-card" role="status"
+                         title="Empresa: {{ $nombreEmpresaUsuario }}">
+                        <span class="topbar-company-icon" aria-hidden="true">
+                            <i class="fas fa-building"></i>
+                        </span>
+                        <span class="topbar-company-text">
+                            <small>Empresa</small>
+                            <strong>{{ $nombreEmpresaUsuario }}</strong>
+                        </span>
+                    </div>
+                </li>
+            </ul>
+        @endif
 
         {{-- Derecha: usuario --}}
         <ul class="navbar-nav ml-auto" id="topbar-right-nav">
