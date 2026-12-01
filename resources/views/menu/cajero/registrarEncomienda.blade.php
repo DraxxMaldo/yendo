@@ -29,6 +29,7 @@
 
             <form action="{{ route('encomiendas.store') }}" method="POST">
                 @csrf
+                <input type="hidden" name="fecha_dispositivo" id="fecha_dispositivo">
 
                 <div class="row">
 
@@ -195,9 +196,6 @@
                         </div>
                     </div>
 
-                    <!-- Fecha de Ingreso (Oculta) -->
-                    <input type="hidden" name="fecha_ingreso" value="{{ now() }}">
-
                 </div>
 
                 <div class="d-flex justify-content-end mt-4">
@@ -213,5 +211,17 @@
 
     @push('scripts')
         <script src="{{ asset('js/Cajero/precio-dinamico.js') }}"></script>
+        <script>
+            (() => {
+                const formulario = document.querySelector('form[action="{{ route('encomiendas.store') }}"]');
+                const campoFechaDispositivo = document.getElementById('fecha_dispositivo');
+
+                if (formulario && campoFechaDispositivo) {
+                    formulario.addEventListener('submit', () => {
+                        campoFechaDispositivo.value = new Date().toISOString();
+                    });
+                }
+            })();
+        </script>
     @endpush
 @endsection
