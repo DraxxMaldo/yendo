@@ -1,458 +1,539 @@
-/* ==========================================================================
-   CATÁLOGO DE PRECIOS - NEOBRUTALISTA | MIDNIGHT INDIGO + VANILLA CREAM
-   Archivo: public/css/catalogo-precios.css
-
-- Solo CSS: no modifica la estructura HTML ni JS de la vista blade.
-- Cubre: tarjetas principales del layout (formulario de registro y tabla de catálogo),
-  inputs personalizados, grupos de moneda, botones y tabla de datos con badges.
-   ========================================================================== */
+/* =========================================================
+   public/css/catalogo-precios.css
+   Catálogo de Precios | Yendo  ·  Neobrutalista
+========================================================= */
 
 /* =========================
    GLOBAL VARIABLES
 ========================= */
 :root {
     --midnight-indigo: #282B4A;
+    --vanilla-cream: #EEEBDA;
+
     --midnight-light: #414568;
     --midnight-dark: #1D2038;
-    --midnight-muted: #4A4E73;
-    --vanilla-cream: #EEEBDA;
     --cream-light: #F7F5E9;
     --cream-dark: #DCD8C5;
+
     --accent-primary: #D9825B;
     --accent-secondary: #8DAA91;
     --accent-tertiary: #D8B45A;
+
+    --color-success: #628B68;
     --color-danger: #C65B5B;
 
-    --cat-border: 3px;
-    --cat-radius: 6px;
-    --cat-speed: .18s;
-    --cat-ease: cubic-bezier(.2, .8, .2, 1);
-    --cat-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --brut-border: 3px solid var(--midnight-indigo);
+    --brut-shadow: 6px 6px 0 var(--midnight-indigo);
+    --brut-shadow-sm: 3px 3px 0 var(--midnight-indigo);
+    --brut-ease: cubic-bezier(.2, .8, .2, 1);
+    --brut-speed: .18s;
 }
 
+/* =========================
+   PAGE LAYOUT
+   (sin transform/animation aquí: rompería el posicionamiento del modal)
+========================= */
+.container-fluid.py-4 {
+    max-width: 1500px;
+}
 
-/* ==========================================================================
-   1) TARJETAS PRINCIPALES (Formulario y Tabla)
-   ========================================================================== */
-.container-fluid > .row > .col-md-4 .card.shadow-lg,
-.container-fluid > .row > .col-md-8 .card.shadow-lg {
+/* =========================
+   CARDS (formulario + tabla)
+   Se pisan los estilos inline del blade
+========================= */
+.container-fluid.py-4 .card.shadow-lg {
+    background-color: var(--cream-light) !important;
+    border: var(--brut-border) !important;
+    border-radius: 0 !important;
+    box-shadow: var(--brut-shadow) !important;
     position: relative;
-    background-color: var(--cream-light) !important;      /* anula el inline de vanilla-cream */
-    color: var(--midnight-indigo);
-    border-radius: var(--cat-radius) !important;          /* anula los 10px inline */
-    outline: 1px solid var(--midnight-dark);              /* completa el borde inline de 2px a 3px */
-    box-shadow: 10px 10px 0 var(--accent-primary) !important;   /* anula .shadow-lg */
-    animation: cat-entrada .5s var(--cat-ease) both;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease);
 }
 
-@keyframes cat-entrada {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
+.container-fluid.py-4 .card.shadow-lg:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 var(--accent-primary) !important;
 }
 
-/* Tarjeta izquierda: Sello decorativo superior */
-.container-fluid > .row > .col-md-4 .card.shadow-lg::before {
-    content: "Nuevo Registro";
+/* Etiqueta decorativa en la esquina de cada tarjeta */
+.container-fluid.py-4 .card.shadow-lg::before {
+    content: "";
     position: absolute;
-    top: -16px;
-    left: 20px;
-    padding: .3rem .75rem;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark);
-    border: 2px solid var(--midnight-dark);
-    border-radius: 3px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--cat-font-mono);
-    font-size: .7rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transform: rotate(-2deg);
-}
-
-/* Tarjeta derecha: Sello decorativo superior */
-.container-fluid > .row > .col-md-8 .card.shadow-lg::before {
-    content: "Gestión de Tarifas";
-    position: absolute;
-    top: -16px;
-    left: 20px;
-    padding: .3rem .75rem;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark);
-    border: 2px solid var(--midnight-dark);
-    border-radius: 3px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--cat-font-mono);
-    font-size: .7rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transform: rotate(-2deg);
-}
-
-/* Encabezados h4 y párrafos explicativos */
-.container-fluid > .row .card.shadow-lg h4.fw-bold {
-    display: flex;
-    align-items: center;
-    font-size: clamp(1.1rem, 2.8vw, 1.35rem);
-    font-weight: 900 !important;
-    letter-spacing: -.01em;
-    text-transform: uppercase;
-    color: var(--midnight-indigo) !important;
-}
-
-.container-fluid > .row .card.shadow-lg h4.fw-bold i {
-    display: inline-grid;
-    place-items: center;
+    top: -3px;
+    right: -3px;
     width: 38px;
     height: 38px;
-    margin-right: .65rem !important;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark) !important;
-    border: 2px solid var(--midnight-dark);
-    border-radius: 4px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-size: .95rem;
-    transform: rotate(-3deg);
+    background: var(--accent-tertiary);
+    border-left: var(--brut-border);
+    border-bottom: var(--brut-border);
 }
 
-.container-fluid > .row .card.shadow-lg p.text-muted {
-    color: var(--midnight-muted) !important;
-    font-weight: 700;
-}
+/* Entrada escalonada ("backwards": al terminar no deja transform residual) */
+.container-fluid.py-4 .col-md-4 .card { animation: brut-fade-up .5s .08s var(--brut-ease) backwards; }
+.container-fluid.py-4 .col-md-8 .card { animation: brut-fade-up .5s .18s var(--brut-ease) backwards; }
 
-
-/* ==========================================================================
-   2) FORMULARIO E INPUTS (Columna Izquierda)
-   ========================================================================== */
-.container-fluid > .row .card.shadow-lg form label {
-    display: block;
-    margin-bottom: .4rem;
-    font-family: var(--cat-font-mono);
-    font-size: .72rem;
-    font-weight: 700;
-    letter-spacing: .08em;
+/* =========================
+   TYPOGRAPHY
+========================= */
+.container-fluid.py-4 h4 {
+    font-size: clamp(1.25rem, 1.6vw + .8rem, 1.9rem);
+    font-weight: 900 !important;
+    letter-spacing: -.02em;
     text-transform: uppercase;
-    color: var(--midnight-indigo);
+    line-height: 1.1;
+    padding-bottom: .6rem;
+    margin-bottom: 1rem !important;
+    border-bottom: var(--brut-border);
+    padding-right: 2.5rem;
 }
 
-/* Campos de texto y números base */
-.container-fluid > .row .card.shadow-lg form input.form-control {
-    height: 50px;
-    padding: 0 1rem;
-    background-color: #fff;
-    color: var(--midnight-indigo);
-    border: var(--cat-border) solid var(--midnight-dark);
-    border-radius: var(--cat-radius);
-    box-shadow: 4px 4px 0 var(--midnight-dark);
+.container-fluid.py-4 h4 i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    margin-right: .6rem;
+    color: var(--midnight-indigo) !important;
+    background: var(--accent-primary);
+    border: 2px solid var(--midnight-indigo);
+    box-shadow: 2px 2px 0 var(--midnight-indigo);
     font-size: 1rem;
-    font-weight: 700;
-    transition: transform var(--cat-speed) var(--cat-ease),
-    box-shadow var(--cat-speed) var(--cat-ease);
 }
 
-.container-fluid > .row .card.shadow-lg form input.form-control:focus {
-    background-color: #fff;
-    border-color: var(--midnight-dark);
-    box-shadow: 6px 6px 0 var(--accent-primary);
-    transform: translate(-2px, -2px);
-    outline: 0;
+.container-fluid.py-4 p.text-muted {
+    color: var(--midnight-light) !important;
+    font-size: .88rem;
+    line-height: 1.5;
+    padding-left: .75rem;
+    border-left: 4px solid var(--accent-secondary);
 }
 
-.container-fluid > .row .card.shadow-lg form input.form-control.is-invalid {
-    border-color: var(--color-danger);
-    box-shadow: 4px 4px 0 var(--color-danger);
-}
-
-/* Grupo del input de precio (Símbolo de Dólar + Input) */
-.container-fluid > .row .card.shadow-lg form .input-group {
-    flex-wrap: nowrap;
-    overflow: hidden;
-    background-color: #fff;
-    border: var(--cat-border) solid var(--midnight-dark);
-    border-radius: var(--cat-radius);
-    box-shadow: 4px 4px 0 var(--midnight-dark);
-    transition: transform var(--cat-speed) var(--cat-ease),
-    box-shadow var(--cat-speed) var(--cat-ease);
-}
-
-.container-fluid > .row .card.shadow-lg form .input-group:focus-within {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 var(--accent-primary);
-}
-
-.container-fluid > .row .card.shadow-lg form .input-group .input-group-prepend .input-group-text {
-    padding: 0 1.1rem;
-    background-color: var(--accent-tertiary) !important;
-    color: var(--midnight-dark);
-    border: 0;
-    border-right: var(--cat-border) solid var(--midnight-dark);
-    border-radius: 0;
-    font-family: var(--cat-font-mono);
-    font-weight: 900;
-}
-
-.container-fluid > .row .card.shadow-lg form .input-group input.form-control {
-    height: 50px;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.container-fluid > .row .card.shadow-lg form .input-group input.form-control:focus {
-    transform: none;
-    box-shadow: none;
-}
-
-/* Mensajes de error de validación */
-.container-fluid > .row .card.shadow-lg form small.text-danger {
+/* =========================
+   FORMS
+========================= */
+.container-fluid.py-4 label,
+.modal label {
     display: block;
-    margin-top: .4rem;
-    padding: .4rem .7rem;
+    margin-bottom: .35rem;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .form-control,
+.container-fluid.py-4 .input-group-text,
+.container-fluid.py-4 select.form-control,
+.modal .form-control,
+.modal .input-group-text {
+    min-height: 46px;
     background-color: #fff;
-    color: var(--midnight-dark) !important;
-    border: 2px dashed var(--color-danger);
-    border-radius: 4px;
+    color: var(--midnight-indigo);
+    border: 2px solid var(--midnight-indigo);
+    border-radius: 0;
+    font-weight: 600;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease);
+}
+
+.container-fluid.py-4 .input-group-text,
+.modal .input-group-text {
+    background-color: var(--accent-tertiary) !important;
+    font-weight: 900;
+    border-right: 0;
+}
+
+.container-fluid.py-4 .form-control::placeholder,
+.modal .form-control::placeholder {
+    color: var(--midnight-light);
+    opacity: .55;
+    font-weight: 400;
+}
+
+.container-fluid.py-4 .form-control:focus,
+.modal .form-control:focus {
+    background-color: var(--cream-light);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 2px;
+    box-shadow: var(--brut-shadow-sm);
+    transform: translate(-1px, -1px);
+}
+
+.container-fluid.py-4 .form-control.is-invalid,
+.modal .form-control.is-invalid {
+    border-color: var(--color-danger);
+    background-image: none;
+    background-color: #fbeeee;
+}
+
+.container-fluid.py-4 .text-danger,
+.modal .text-danger {
+    display: inline-block;
+    margin-top: .35rem;
+    padding: .1rem .5rem;
+    color: #fff !important;
+    background: var(--color-danger);
+    border: 2px solid var(--midnight-indigo);
     font-size: .75rem;
     font-weight: 700;
 }
 
-/* Botón de envío ("Guardar en el Catálogo") */
-.container-fluid > .row .card.shadow-lg form button[type="submit"].btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .5rem;
-    min-height: 48px;
-    background-color: var(--midnight-indigo) !important;
-    color: var(--vanilla-cream) !important;
-    border: 2px solid var(--midnight-dark) !important;
-    border-radius: var(--cat-radius) !important;          /* anula .rounded-pill */
-    box-shadow: 4px 4px 0 var(--accent-primary);
-    font-family: var(--cat-font-mono);
-    font-size: .85rem;
+/* =========================
+   BUTTONS
+========================= */
+.container-fluid.py-4 .btn,
+.modal .btn {
+    min-height: 44px;
+    border: 3px solid var(--midnight-indigo);
+    border-radius: 0 !important;
+    font-weight: 800;
     letter-spacing: .04em;
     text-transform: uppercase;
-    transition: transform var(--cat-speed) var(--cat-ease),
-    box-shadow var(--cat-speed) var(--cat-ease),
-    background-color var(--cat-speed) ease;
+    box-shadow: var(--brut-shadow-sm);
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease),
+    color var(--brut-speed) var(--brut-ease);
 }
 
-.container-fluid > .row .card.shadow-lg form button[type="submit"].btn i {
-    margin: 0 !important;
-}
-
-.container-fluid > .row .card.shadow-lg form button[type="submit"].btn:hover {
-    background-color: var(--midnight-light) !important;
+.container-fluid.py-4 .btn:hover,
+.modal .btn:hover {
     transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 var(--accent-primary);
+    box-shadow: 5px 5px 0 var(--midnight-indigo);
 }
 
-.container-fluid > .row .card.shadow-lg form button[type="submit"].btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--midnight-dark);
+.container-fluid.py-4 .btn:active,
+.modal .btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--midnight-indigo);
 }
 
-.container-fluid > .row .card.shadow-lg form button[type="submit"].btn:focus-visible {
+.container-fluid.py-4 .btn:focus-visible,
+.modal .btn:focus-visible {
     outline: 3px solid var(--accent-primary);
     outline-offset: 3px;
 }
 
-
-/* ==========================================================================
-   3) CONTENEDOR DE LA TABLA Y TABLA DE PRECIOS (Columna Derecha)
-   ========================================================================== */
-.container-fluid > .row .card.shadow-lg .table-responsive {
-    padding: 1.25rem !important;
-    background-color: #fff !important;
-    border: var(--cat-border) solid var(--midnight-dark) !important;
-    border-radius: var(--cat-radius) !important;
-    box-shadow: 6px 6px 0 var(--midnight-dark);
-}
-
-.container-fluid > .row .card.shadow-lg table.table {
-    margin-bottom: 0;
-    border: var(--cat-border) solid var(--midnight-dark);
-    border-radius: var(--cat-radius);
-}
-
-/* Encabezado de la tabla */
-.container-fluid > .row .card.shadow-lg table.table thead,
-.container-fluid > .row .card.shadow-lg table.table thead th {
+/* Botón principal (guardar / filtrar / guardar versión) */
+.container-fluid.py-4 .btn[type="submit"],
+.modal .btn[type="submit"] {
     background-color: var(--midnight-indigo) !important;
     color: var(--vanilla-cream) !important;
 }
 
-.container-fluid > .row .card.shadow-lg table.table thead th {
-    padding: 1rem;
+.container-fluid.py-4 .btn[type="submit"]:hover,
+.modal .btn[type="submit"]:hover {
+    background-color: var(--accent-primary) !important;
+    color: var(--midnight-indigo) !important;
+}
+
+/* Botón del formulario de alta: ancho completo, más presencia */
+.container-fluid.py-4 .col-md-4 .btn.w-100 {
+    min-height: 52px;
+    font-size: .95rem;
+}
+
+/* Secundarios */
+.container-fluid.py-4 .btn-outline-secondary,
+.modal .btn-outline-secondary {
+    background: var(--cream-light);
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .btn-outline-secondary:hover,
+.modal .btn-outline-secondary:hover {
+    background: var(--cream-dark);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+}
+
+/* Editar */
+.container-fluid.py-4 .btn-outline-primary {
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo);
+    min-height: 38px;
+    padding: .25rem .8rem;
+}
+
+.container-fluid.py-4 .btn-outline-primary:hover {
+    background: var(--accent-primary);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+}
+
+/* =========================
+   FILTER BAR
+========================= */
+.container-fluid.py-4 form[method="GET"] {
+    padding: 1rem 1rem .5rem;
+    margin: 0 0 1.5rem !important;
+    background: var(--cream-dark);
+    border: 2px dashed var(--midnight-indigo);
+}
+
+/* =========================
+   TABLE
+========================= */
+.container-fluid.py-4 .table-responsive {
+    border: var(--brut-border);
+    background: #fff;
+    box-shadow: var(--brut-shadow-sm);
+}
+
+.container-fluid.py-4 .table {
+    margin-bottom: 0;
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .table thead {
+    background-color: var(--midnight-indigo) !important;
+    color: var(--vanilla-cream) !important;
+}
+
+.container-fluid.py-4 .table thead th {
+    padding: .9rem 1rem !important;
     border: 0;
-    border-bottom: var(--cat-border) solid var(--midnight-dark);
-    font-family: var(--cat-font-mono);
+    border-bottom: 4px solid var(--accent-primary);
     font-size: .72rem;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: .1em;
     text-transform: uppercase;
     white-space: nowrap;
-    vertical-align: middle;
 }
 
-.container-fluid > .row .card.shadow-lg table.table thead th:first-child { border-top-left-radius: 3px; }
-.container-fluid > .row .card.shadow-lg table.table thead th:last-child  { border-top-right-radius: 3px; }
-
-/* Celdas de la tabla */
-.container-fluid > .row .card.shadow-lg table.table tbody td {
-    padding: .9rem 1rem;
-    background-color: #fff;
-    color: var(--midnight-dark);
-    border: 0;
-    border-top: 2px solid var(--cream-dark);
-    font-size: .92rem;
+.container-fluid.py-4 .table td {
+    padding: .85rem 1rem;
+    vertical-align: middle;
+    border-top: 2px solid var(--midnight-indigo);
     font-weight: 600;
-    vertical-align: middle;
 }
 
-.container-fluid > .row .card.shadow-lg table.table tbody tr:first-child td {
-    border-top: 0;
+.container-fluid.py-4 .table tbody tr {
+    transition: background-color var(--brut-speed) var(--brut-ease);
 }
 
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(even) td {
+.container-fluid.py-4 .table-hover tbody tr:hover {
+    background-color: var(--accent-tertiary);
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .table tbody tr:nth-child(even) {
     background-color: var(--cream-light);
 }
 
-/* Columna ID (#) */
-.container-fluid > .row .card.shadow-lg table.table tbody td:first-child {
-    font-family: var(--cat-font-mono);
-    font-size: .82rem;
-    font-weight: 700;
-    letter-spacing: .04em;
-}
-
-/* Precio estándar destacado */
-.container-fluid > .row .card.shadow-lg table.table tbody td.text-success {
-    color: var(--midnight-dark) !important;
+/* Número de fila */
+.container-fluid.py-4 .table td:first-child {
     font-weight: 900;
-    font-family: var(--cat-font-mono);
+    font-size: 1.05rem;
+    border-right: 2px solid var(--midnight-indigo);
+    width: 56px;
+    text-align: center;
 }
 
-/* Hover interactivo de filas */
-.container-fluid > .row .card.shadow-lg table.table.table-hover tbody tr:hover td {
-    background-color: #FBF3D6;
-    color: var(--midnight-dark);
+/* Precio */
+.container-fluid.py-4 .table td.text-success {
+    color: var(--midnight-indigo) !important;
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
 }
 
-.container-fluid > .row .card.shadow-lg table.table.table-hover tbody tr:hover td:first-child {
-    box-shadow: inset 6px 0 0 var(--accent-tertiary);
-}
-
-/* Estado Vacío (Empty State) */
-.container-fluid > .row .card.shadow-lg table.table td.text-center.py-4 {
-    background-color: var(--cream-light);
-    color: var(--midnight-muted) !important;
-    font-family: var(--cat-font-mono);
-    font-size: .8rem;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-}
-
-
-/* ==========================================================================
-   4) BADGES (Estado Activo / Inactivo)
-   ========================================================================= */
-.container-fluid > .row .card.shadow-lg table.table tbody .badge {
+/* =========================
+   BADGES
+========================= */
+.container-fluid.py-4 .badge {
     display: inline-block;
-    padding: .35rem .75rem !important;
-    border: 2px solid var(--midnight-dark);
-    border-radius: 3px;
-    font-family: var(--cat-font-mono);
-    font-size: .68rem !important;
-    font-weight: 700;
+    border: 2px solid var(--midnight-indigo);
+    border-radius: 0;
+    padding: .4rem .8rem !important;
+    font-size: .68rem;
+    font-weight: 800;
     letter-spacing: .08em;
     text-transform: uppercase;
+    box-shadow: 2px 2px 0 var(--midnight-indigo);
 }
 
-/* Badge Activo */
-.container-fluid > .row .card.shadow-lg table.table tbody .badge-success {
-    background-color: var(--accent-secondary) !important;
-    color: var(--midnight-dark) !important;
-    box-shadow: 2px 2px 0 var(--midnight-dark);
+.container-fluid.py-4 .badge-success {
+    background: var(--accent-secondary);
+    color: var(--midnight-indigo);
 }
 
-/* Badge Inactivo / Secondary */
-.container-fluid > .row .card.shadow-lg table.table tbody .badge-secondary {
-    background-color: var(--cream-dark) !important;
-    color: var(--midnight-muted) !important;
-    border-style: dashed;
-    border-color: var(--midnight-muted);
+.container-fluid.py-4 .badge-secondary {
+    background: var(--cream-dark);
+    color: var(--midnight-light);
 }
 
-
-/* ==========================================================================
-   5) ANIMACIÓN ESCALONADA DE FILAS DE LA TABLA
-   ========================================================================== */
-.container-fluid > .row .card.shadow-lg table.table tbody tr {
-    animation: cat-fila .3s var(--cat-ease) both;
+.container-fluid.py-4 .table td .text-muted.small {
+    color: var(--midnight-light) !important;
+    font-style: italic;
+    font-weight: 500;
 }
 
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(1)  { animation-delay: .03s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(2)  { animation-delay: .07s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(3)  { animation-delay: .11s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(4)  { animation-delay: .15s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(5)  { animation-delay: .19s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(6)  { animation-delay: .23s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(7)  { animation-delay: .27s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(8)  { animation-delay: .31s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(9)  { animation-delay: .35s; }
-.container-fluid > .row .card.shadow-lg table.table tbody tr:nth-child(10) { animation-delay: .39s; }
+/* Estado vacío */
+.container-fluid.py-4 .table td[colspan] {
+    padding: 2.5rem 1rem;
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--cream-light),
+        var(--cream-light) 12px,
+        var(--cream-dark) 12px,
+        var(--cream-dark) 24px
+    );
+    font-weight: 700;
+}
 
-@keyframes cat-fila {
-    from { opacity: 0; transform: translateY(8px); }
+/* =========================
+   MODAL
+   (z-index explícito: el modal queda siempre sobre el backdrop)
+========================= */
+.modal {
+    z-index: 1055;
+}
+
+.modal-backdrop {
+    z-index: 1050;
+}
+
+.modal-backdrop.show {
+    background-color: var(--midnight-dark);
+    opacity: .75;
+}
+
+.modal.fade .modal-dialog {
+    transform: translateY(24px);
+    transition: transform .25s var(--brut-ease);
+}
+
+.modal.show .modal-dialog {
+    transform: none;
+}
+
+.modal-content {
+    background-color: var(--cream-light) !important;
+    border: var(--brut-border) !important;
+    border-radius: 0 !important;
+    box-shadow: 10px 10px 0 var(--accent-primary);
+}
+
+.modal-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 4px solid var(--accent-primary);
+    border-radius: 0;
+}
+
+.modal-title {
+    font-weight: 900 !important;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.modal-header .close {
+    opacity: 1;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo) !important;
+    border: 2px solid var(--vanilla-cream);
+    font-weight: 900;
+    text-shadow: none;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease);
+}
+
+.modal-header .close:hover {
+    background: var(--color-danger);
+    transform: rotate(90deg);
+}
+
+.modal-body {
+    padding: 1.5rem 1.25rem;
+}
+
+.modal-footer {
+    gap: .5rem;
+    padding: 1rem 1.25rem;
+    border-top: var(--brut-border);
+    background: var(--cream-dark);
+}
+
+/* =========================
+   ANIMATIONS
+========================= */
+@keyframes brut-fade-up {
+    from { opacity: 0; transform: translateY(18px); }
     to   { opacity: 1; transform: translateY(0); }
 }
 
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+@media (max-width: 991.98px) {
+    .container-fluid.py-4 .card.shadow-lg {
+        box-shadow: var(--brut-shadow-sm) !important;
+    }
 
-/* ==========================================================================
-   6) RESPONSIVE DESIGN
-   ========================================================================== */
-@media (max-width: 767.98px) {
-    .container-fluid > .row > .col-md-4 {
-        margin-bottom: 2rem;
+    .container-fluid.py-4 .table td,
+    .container-fluid.py-4 .table thead th {
+        padding: .7rem .75rem !important;
     }
 }
 
 @media (max-width: 575.98px) {
-    .container-fluid > .row .card.shadow-lg {
-        box-shadow: 6px 6px 0 var(--accent-primary) !important;
-        padding: 1rem !important;
+    .container-fluid.py-4 {
+        padding-left: .75rem;
+        padding-right: .75rem;
     }
-    .container-fluid > .row .card.shadow-lg .table-responsive {
-        padding: .75rem !important;
-        box-shadow: 4px 4px 0 var(--midnight-dark);
+
+    .container-fluid.py-4 .card.shadow-lg {
+        padding: 1.1rem !important;
     }
-    .container-fluid > .row .card.shadow-lg form button[type="submit"].btn {
+
+    .container-fluid.py-4 h4 {
+        font-size: 1.15rem;
+    }
+
+    .container-fluid.py-4 form[method="GET"] .col-auto {
         width: 100%;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .container-fluid.py-4 form[method="GET"] .btn {
+        flex: 1;
+    }
+
+    .container-fluid.py-4 .table td:first-child {
+        width: 44px;
+    }
+
+    .modal-content {
+        box-shadow: 5px 5px 0 var(--accent-primary);
     }
 }
 
-
-/* ==========================================================================
-   7) ACCESIBILIDAD: MOVIMIENTO REDUCIDO
-   ========================================================================== */
+/* =========================
+   REDUCED MOTION
+========================= */
 @media (prefers-reduced-motion: reduce) {
-    .container-fluid > .row .card.shadow-lg,
-    .container-fluid > .row .card.shadow-lg table.table tbody tr {
-        animation: none;
-    }
-    .container-fluid > .row .card.shadow-lg form input.form-control,
-    .container-fluid > .row .card.shadow-lg form .input-group,
-    .container-fluid > .row .card.shadow-lg form button[type="submit"].btn {
+    .container-fluid.py-4 .card,
+    .modal.fade .modal-dialog {
+        animation: none !important;
         transition: none !important;
     }
-    .container-fluid > .row .card.shadow-lg form input.form-control:focus,
-    .container-fluid > .row .card.shadow-lg form button[type="submit"].btn:hover {
-        transform: none;
-    }
-    .container-fluid > .row .card.shadow-lg h4.fw-bold i {
-        transform: none;
+
+    .container-fluid.py-4 .btn,
+    .container-fluid.py-4 .form-control,
+    .modal .btn,
+    .modal .form-control,
+    .modal-header .close {
+        transition: none !important;
     }
 }
