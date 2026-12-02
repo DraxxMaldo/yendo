@@ -1,495 +1,743 @@
-/* ==========================================================================
-   MIS PAQUETES REGISTRADOS - NEOBRUTALISTA | MIDNIGHT INDIGO + VANILLA CREAM
-   Archivo: public/css/paquetes-registrados.css
-
-- Solo CSS: no modifica la estructura HTML ni JS de la vista blade.
-- Cubre: encabezado superior, tarjeta de filtros avanzados, tarjeta resumen dinámica
-  (totales y acumulados), grid de tarjetas de paquetes, badges, listas, estados vacíos y paginación.
-   ========================================================================== */
+/* =========================================================
+   public/css/paquetes-registrados.css
+   Mis Paquetes Registrados | Yendo  ·  Neobrutalista
+========================================================= */
 
 /* =========================
    GLOBAL VARIABLES
 ========================= */
 :root {
     --midnight-indigo: #282B4A;
+    --vanilla-cream: #EEEBDA;
+
     --midnight-light: #414568;
     --midnight-dark: #1D2038;
-    --midnight-muted: #4A4E73;
-    --vanilla-cream: #EEEBDA;
     --cream-light: #F7F5E9;
     --cream-dark: #DCD8C5;
+
     --accent-primary: #D9825B;
     --accent-secondary: #8DAA91;
     --accent-tertiary: #D8B45A;
+
+    --color-success: #628B68;
     --color-danger: #C65B5B;
 
-    --mis-border: 3px;
-    --mis-radius: 6px;
-    --mis-speed: .18s;
-    --mis-ease: cubic-bezier(.2, .8, .2, 1);
-    --mis-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    --mis-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%231D2038' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
+    --brut-border: 3px solid var(--midnight-indigo);
+    --brut-shadow: 6px 6px 0 var(--midnight-indigo);
+    --brut-shadow-sm: 3px 3px 0 var(--midnight-indigo);
+    --brut-ease: cubic-bezier(.2, .8, .2, 1);
+    --brut-speed: .18s;
 }
 
-
-/* ==========================================================================
-   1) ENCABEZADO DE LA VISTA
-   ========================================================================== */
-.container-fluid > .d-flex.flex-column.mb-4 {
-    padding-bottom: 1rem;
-    border-bottom: var(--mis-border) solid var(--midnight-indigo);
-    margin-bottom: 2rem !important;
+/* =========================
+   PAGE LAYOUT
+   (sin transform/animation en el contenedor: rompería el posicionamiento de los modales)
+========================= */
+.container-fluid.py-4 {
+    max-width: 1500px;
 }
 
-.container-fluid h2.fw-bold {
-    display: flex;
-    align-items: center;
-    font-size: clamp(1.2rem, 3.2vw, 1.8rem);
+/* =========================
+   PAGE HEADER
+========================= */
+.container-fluid.py-4 > .d-flex.flex-column.mb-4 {
+    padding: 1.25rem 1.5rem;
+    background: var(--midnight-indigo);
+    border: var(--brut-border);
+    border-bottom: 6px solid var(--accent-primary);
+    box-shadow: var(--brut-shadow);
+    animation: brut-fade-up .45s var(--brut-ease) backwards;
+}
+
+.container-fluid.py-4 > .d-flex.flex-column.mb-4 h2 {
+    margin-bottom: .5rem;
+    font-size: clamp(1.3rem, 2vw + .6rem, 2.2rem);
     font-weight: 900 !important;
     letter-spacing: -.02em;
+    line-height: 1.1;
     text-transform: uppercase;
+    color: var(--vanilla-cream) !important;
+}
+
+.container-fluid.py-4 > .d-flex.flex-column.mb-4 h2 i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-right: .6rem !important;
+    font-size: 1.05rem;
     color: var(--midnight-indigo) !important;
+    background: var(--accent-tertiary);
+    border: 2px solid var(--vanilla-cream);
+    box-shadow: 2px 2px 0 var(--accent-primary);
 }
 
-.container-fluid h2.fw-bold i {
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-right: .75rem !important;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark) !important;
-    border: var(--mis-border) solid var(--midnight-dark);
-    border-radius: 4px;
-    box-shadow: 4px 4px 0 var(--midnight-dark);
-    font-size: 1.1rem;
-    transform: rotate(-3deg);
+.container-fluid.py-4 > .d-flex.flex-column.mb-4 p {
+    padding-left: .75rem;
+    border-left: 4px solid var(--accent-secondary);
+    font-size: .9rem;
+    line-height: 1.5;
+    color: var(--cream-dark) !important;
 }
 
-.container-fluid p.text-muted {
-    color: var(--midnight-muted) !important;
-    font-weight: 700;
+/* =========================
+   CARDS (base)
+========================= */
+.container-fluid.py-4 .card {
+    border-radius: 0 !important;
 }
 
-
-/* ==========================================================================
-   2) TARJETA DE FILTROS PERSONALES
-   ========================================================================== */
-.container-fluid > .card.border-0.shadow-sm.mb-4.p-4 {
+/* =========================
+   FILTER CARD
+========================= */
+.container-fluid.py-4 > .card.shadow-sm.mb-4.p-4 {
     position: relative;
-    background-color: var(--cream-light) !important;      /* anula el inline de vanilla-cream */
-    border: var(--mis-border) solid var(--midnight-dark) !important;
-    border-radius: var(--mis-radius) !important;          /* anula los 10px inline */
-    box-shadow: 8px 8px 0 var(--accent-primary) !important;
-    animation: mis-entrada .5s var(--mis-ease) both;
+    background-color: var(--cream-light) !important;
+    border-radius: 0 !important;
+    box-shadow: var(--brut-shadow) !important;
+    animation: brut-fade-up .5s .08s var(--brut-ease) backwards;
 }
 
-@keyframes mis-entrada {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Sello decorativo superior de la tarjeta de filtros */
-.container-fluid > .card.border-0.shadow-sm.mb-4.p-4::before {
-    content: "Filtros de Búsqueda";
+.container-fluid.py-4 > .card.shadow-sm.mb-4.p-4::before {
+    content: "";
     position: absolute;
-    top: -16px;
-    left: 20px;
-    padding: .3rem .75rem;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark);
-    border: 2px solid var(--midnight-dark);
-    border-radius: 3px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--mis-font-mono);
-    font-size: .7rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transform: rotate(-2deg);
+    top: -3px;
+    right: -3px;
+    width: 34px;
+    height: 34px;
+    background: var(--accent-tertiary);
+    border-left: var(--brut-border);
+    border-bottom: var(--brut-border);
 }
 
-/* Etiquetas del formulario de filtros */
-.container-fluid > .card form label {
+/* =========================
+   FORMS
+========================= */
+.container-fluid.py-4 label {
     display: block;
-    margin-bottom: .4rem;
-    font-family: var(--mis-font-mono);
+    margin-bottom: .35rem;
     font-size: .72rem;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: .08em;
-    text-transform: uppercase;
     color: var(--midnight-indigo) !important;
 }
 
-/* Inputs de texto, fechas y selectores del filtro */
-.container-fluid > .card form input.form-control,
-.container-fluid > .card form select.form-control {
-    height: 48px;
-    padding: 0 1rem;
+.container-fluid.py-4 .form-control,
+.container-fluid.py-4 select.form-control {
+    min-height: 46px;
     background-color: #fff;
     color: var(--midnight-indigo);
-    border: var(--mis-border) solid var(--midnight-dark);
-    border-radius: var(--mis-radius);
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-size: .9rem;
-    font-weight: 700;
-    transition: transform var(--mis-speed) var(--mis-ease),
-    box-shadow var(--mis-speed) var(--mis-ease);
-}
-
-/* Selectores con flecha personalizada */
-.container-fluid > .card form select.form-control {
-    padding-right: 2.5rem;
-    background-image: var(--mis-select-arrow);
-    background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 12px 8px;
-    -webkit-appearance: none;
-    appearance: none;
-}
-
-.container-fluid > .card form input.form-control:focus,
-.container-fluid > .card form select.form-control:focus {
-    background-color: #fff;
-    border-color: var(--midnight-dark);
-    box-shadow: 5px 5px 0 var(--accent-primary);
-    transform: translate(-2px, -2px);
-    outline: 0;
-}
-
-/* Botón "Filtrar Mis Registros" */
-.container-fluid > .card form button[type="submit"].btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .4rem;
-    min-height: 44px;
-    background-color: var(--midnight-indigo) !important;
-    color: var(--vanilla-cream) !important;
-    border: 2px solid var(--midnight-dark) !important;
-    border-radius: var(--mis-radius) !important;
-    box-shadow: 3px 3px 0 var(--accent-primary);
-    font-family: var(--mis-font-mono);
-    font-size: .8rem;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    transition: transform var(--mis-speed) var(--mis-ease),
-    box-shadow var(--mis-speed) var(--mis-ease);
-}
-
-.container-fluid > .card form button[type="submit"].btn:hover {
-    background-color: var(--midnight-light) !important;
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--accent-primary);
-}
-
-.container-fluid > .card form button[type="submit"].btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--midnight-dark);
-}
-
-/* Botón "Limpiar Filtros" */
-.container-fluid > .card form a.btn-outline-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .4rem;
-    min-height: 44px;
-    background-color: var(--vanilla-cream);
-    color: var(--midnight-dark) !important;
-    border: 2px solid var(--midnight-dark) !important;
-    border-radius: var(--mis-radius) !important;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--mis-font-mono);
-    font-size: .8rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    transition: transform var(--mis-speed) var(--mis-ease),
-    box-shadow var(--mis-speed) var(--mis-ease);
-}
-
-.container-fluid > .card form a.btn-outline-secondary:hover {
-    background-color: var(--cream-dark);
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--midnight-dark);
-}
-
-
-/* ==========================================================================
-   3) TARJETA RESUMEN DINÁMICA
-   ========================================================================== */
-.container-fluid > .row.mb-4 .card.border-0.shadow-sm.p-3 {
-    background-color: var(--cream-light) !important;
-    border: var(--mis-border) solid var(--midnight-dark) !important;
-    border-left: var(--mis-border) solid var(--midnight-indigo) !important;
-    border-radius: var(--mis-radius) !important;
-    box-shadow: 6px 6px 0 var(--midnight-dark) !important;
-}
-
-.container-fluid > .row.mb-4 .card .p-3.rounded.text-white {
-    background-color: var(--midnight-indigo) !important;
-    border: 2px solid var(--midnight-dark);
-    border-radius: 4px;
-    box-shadow: 3px 3px 0 var(--accent-primary);
-}
-
-.container-fluid > .row.mb-4 .card h3.fw-bold.text-dark {
-    color: var(--midnight-indigo) !important;
-    font-family: var(--mis-font-mono);
-    font-weight: 900 !important;
-}
-
-.container-fluid > .row.mb-4 .card h3.fw-bold.text-success {
-    color: var(--midnight-dark) !important;
-    font-family: var(--mis-font-mono);
-    font-weight: 900 !important;
-}
-
-
-/* ==========================================================================
-   4) LISTADO DE TARJETAS DE PAQUETES (GRID)
-   ========================================================================== */
-.container-fluid > .row > [class*="col-"] {
-    display: flex;
-    animation: mis-card .4s var(--mis-ease) both;
-}
-
-@keyframes mis-card {
-    from { opacity: 0; transform: translateY(15px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Retraso escalonado de las tarjetas */
-.container-fluid > .row > [class*="col-"]:nth-child(1)  { animation-delay: .03s; }
-.container-fluid > .row > [class*="col-"]:nth-child(2)  { animation-delay: .06s; }
-.container-fluid > .row > [class*="col-"]:nth-child(3)  { animation-delay: .09s; }
-.container-fluid > .row > [class*="col-"]:nth-child(4)  { animation-delay: .12s; }
-.container-fluid > .row > [class*="col-"]:nth-child(5)  { animation-delay: .15s; }
-.container-fluid > .row > [class*="col-"]:nth-child(6)  { animation-delay: .18s; }
-
-.container-fluid > .row .card.border-0.shadow-sm.h-100 {
-    position: relative;
-    width: 100%;
-    background-color: var(--cream-light) !important;      /* anula el inline de vanilla-cream */
-    border: var(--mis-border) solid var(--midnight-dark) !important;
-    border-radius: var(--mis-radius) !important;          /* anula los 10px inline */
-    box-shadow: 6px 6px 0 var(--midnight-dark) !important;
-    transition: transform var(--mis-speed) var(--mis-ease),
-    box-shadow var(--mis-speed) var(--mis-ease);
-}
-
-/* Efecto hover interactivo en las cards de paquetes */
-.container-fluid > .row .card.border-0.shadow-sm.h-100:hover {
-    transform: translate(-3px, -3px);
-    box-shadow: 9px 9px 0 var(--accent-primary) !important;
-}
-
-.container-fluid > .row .card-body {
-    padding: 1.25rem !important;
-}
-
-
-/* ==========================================================================
-   5) ELEMENTOS INTERNOS DE LAS TARJETAS DE PAQUETES
-   ========================================================================== */
-/* Badge de Código de Rastreo */
-.container-fluid > .row .badge.badge-primary {
-    display: inline-block;
-    background-color: var(--midnight-indigo) !important;
-    color: var(--vanilla-cream) !important;
-    border: 2px solid var(--midnight-dark);
-    border-radius: 4px;
-    box-shadow: 2px 2px 0 var(--accent-primary);
-    font-family: var(--mis-font-mono);
-    font-size: .75rem !important;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-
-/* Monto de transacción destacado */
-.container-fluid > .row span.text-success.h5 {
-    color: var(--midnight-dark) !important;
-    font-family: var(--mis-font-mono);
-    font-weight: 900 !important;
-}
-
-/* Lista de detalles de la encomienda */
-.container-fluid > .row ul.list-unstyled.small.text-secondary {
-    color: var(--midnight-indigo) !important;
+    border: 2px solid var(--midnight-indigo);
+    border-radius: 0;
     font-weight: 600;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease);
 }
 
-.container-fluid > .row ul.list-unstyled li {
-    margin-bottom: .5rem !important;
+.container-fluid.py-4 .form-control::placeholder {
+    color: var(--midnight-light);
+    opacity: .55;
+    font-weight: 400;
 }
 
-/* Badges de contraentrega (Sí / No) */
-.container-fluid > .row ul.list-unstyled .badge-warning.text-dark {
-    background-color: var(--accent-tertiary) !important;
-    color: var(--midnight-dark) !important;
-    border: 1.5px solid var(--midnight-dark);
-    font-family: var(--mis-font-mono);
-    font-weight: 800;
-}
-
-.container-fluid > .row ul.list-unstyled .badge-success {
-    background-color: var(--accent-secondary) !important;
-    color: var(--midnight-dark) !important;
-    border: 1.5px solid var(--midnight-dark);
-    font-family: var(--mis-font-mono);
-    font-weight: 800;
-}
-
-/* Pie de tarjeta (Fecha y número de transacción) */
-.container-fluid > .row .border-top.pt-2.mt-2 {
-    border-top: 2px solid var(--cream-dark) !important;
-    color: var(--midnight-muted) !important;
-    font-family: var(--mis-font-mono);
-    font-weight: 700;
-}
-
-.container-fluid > .row .badge.badge-secondary {
-    background-color: var(--cream-dark) !important;
-    color: var(--midnight-dark) !important;
-    border: 1.5px solid var(--midnight-dark);
-    font-weight: 700;
-}
-
-
-/* ==========================================================================
-   6) ESTADO VACÍO (EMPTY STATE)
-   ========================================================================== */
-.container-fluid > .row .col-12 .card.border-0.shadow-sm.p-5 {
-    background-color: var(--cream-light) !important;
-    border: var(--mis-border) solid var(--midnight-dark) !important;
-    border-radius: var(--mis-radius) !important;
-    box-shadow: 6px 6px 0 var(--midnight-dark) !important;
-}
-
-.container-fluid > .row .col-12 .card.border-0.shadow-sm.p-5 i.fa-folder-open {
-    color: var(--accent-tertiary) !important;
-    text-shadow: 3px 3px 0 var(--midnight-dark);
-}
-
-.container-fluid > .row .col-12 .card.border-0.shadow-sm.p-5 h5.fw-bold {
-    color: var(--midnight-indigo) !important;
-    font-weight: 900 !important;
-    text-transform: uppercase;
-}
-
-.container-fluid > .row .col-12 .card.border-0.shadow-sm.p-5 p.text-muted {
-    color: var(--midnight-muted) !important;
-    font-family: var(--mis-font-mono);
-    font-size: .8rem !important;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-}
-
-
-/* ==========================================================================
-   7) PAGINACIÓN
-   ========================================================================== */
-.container-fluid > .d-flex.justify-content-center.mt-4 nav ul.pagination,
-.container-fluid > .d-flex.justify-content-center.mt-4 .pagination {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .45rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.container-fluid > .d-flex.justify-content-center.mt-4 .page-item .page-link {
-    min-width: 40px;
-    margin: 0;
-    padding: .45rem .8rem;
-    background-color: var(--vanilla-cream);
-    color: var(--midnight-dark);
-    border: 2px solid var(--midnight-dark);
-    border-radius: 4px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--mis-font-mono);
-    font-size: .82rem;
-    font-weight: 800;
-    text-align: center;
-    transition: transform var(--mis-speed) var(--mis-ease),
-    box-shadow var(--mis-speed) var(--mis-ease),
-    background-color var(--mis-speed) ease;
-}
-
-.container-fluid > .d-flex.justify-content-center.mt-4 .page-item .page-link:hover {
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark);
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--midnight-dark);
-}
-
-.container-fluid > .d-flex.justify-content-center.mt-4 .page-item.active .page-link {
-    background-color: var(--midnight-indigo);
-    color: var(--vanilla-cream);
-    border-color: var(--midnight-dark);
-    box-shadow: 4px 4px 0 var(--accent-primary);
+.container-fluid.py-4 .form-control:focus {
+    background-color: var(--cream-light);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 2px;
+    box-shadow: var(--brut-shadow-sm);
     transform: translate(-1px, -1px);
 }
 
-.container-fluid > .d-flex.justify-content-center.mt-4 .page-item.disabled .page-link {
-    background-color: var(--cream-dark);
-    color: var(--midnight-muted);
-    border-style: dashed;
-    border-color: var(--midnight-muted);
-    box-shadow: none;
-    cursor: not-allowed;
-    opacity: .85;
+/* =========================
+   BUTTONS
+========================= */
+.container-fluid.py-4 .btn,
+.modal .btn {
+    min-height: 44px;
+    border: 3px solid var(--midnight-indigo);
+    border-radius: 0 !important;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    box-shadow: var(--brut-shadow-sm);
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease),
+    color var(--brut-speed) var(--brut-ease);
 }
 
+.container-fluid.py-4 .btn:hover,
+.modal .btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--midnight-indigo);
+}
 
-/* ==========================================================================
-   8) RESPONSIVE DESIGN
-   ========================================================================== */
+.container-fluid.py-4 .btn:active,
+.modal .btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .btn:focus-visible,
+.modal .btn:focus-visible {
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 3px;
+}
+
+/* Botón principal (filtrar) */
+.container-fluid.py-4 .btn[type="submit"] {
+    background-color: var(--midnight-indigo) !important;
+    color: var(--vanilla-cream) !important;
+}
+
+.container-fluid.py-4 .btn[type="submit"]:hover {
+    background-color: var(--accent-primary) !important;
+    color: var(--midnight-indigo) !important;
+}
+
+/* Secundarios */
+.container-fluid.py-4 .btn-outline-secondary,
+.modal .btn-outline-secondary {
+    background: var(--cream-light);
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .btn-outline-secondary:hover,
+.modal .btn-outline-secondary:hover {
+    background: var(--cream-dark);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+}
+
+/* Ver detalles */
+.container-fluid.py-4 .btn-outline-primary {
+    min-height: 40px;
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .btn-outline-primary:hover {
+    background: var(--accent-primary);
+    color: var(--midnight-indigo);
+    border-color: var(--midnight-indigo);
+}
+
+/* =========================
+   SUMMARY CARD (total + monto)
+========================= */
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card {
+    background-color: #fff !important;
+    border-radius: 0 !important;
+    box-shadow: var(--brut-shadow) !important;
+    border-top: var(--brut-border) !important;
+    border-right: var(--brut-border) !important;
+    border-bottom: var(--brut-border) !important;
+    animation: brut-fade-up .5s .16s var(--brut-ease) backwards;
+}
+
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card .rounded {
+    border-radius: 0 !important;
+    border: 2px solid var(--midnight-indigo);
+    background-color: var(--accent-primary) !important;
+    color: var(--midnight-indigo) !important;
+    box-shadow: 3px 3px 0 var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card .text-muted {
+    color: var(--midnight-light) !important;
+    font-size: .7rem !important;
+    font-weight: 800;
+    letter-spacing: .1em;
+}
+
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card h3 {
+    font-size: clamp(1.4rem, 2vw + .6rem, 2.2rem);
+    font-weight: 900 !important;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--midnight-indigo) !important;
+}
+
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card h3 .text-muted {
+    font-size: .8rem !important;
+    letter-spacing: .04em;
+    text-transform: none;
+}
+
+.container-fluid.py-4 .row.mb-4 > .col-md-12 > .card h3.text-success {
+    display: inline-block;
+    padding: .1rem .7rem;
+    color: var(--midnight-indigo) !important;
+    background: var(--accent-secondary);
+    border: 2px solid var(--midnight-indigo);
+    box-shadow: 3px 3px 0 var(--midnight-indigo);
+}
+
+/* =========================
+   PACKAGE CARDS
+========================= */
+.container-fluid.py-4 .card.h-100 {
+    position: relative;
+    background-color: var(--cream-light) !important;
+    border-radius: 0 !important;
+    box-shadow: var(--brut-shadow) !important;
+    overflow: hidden;
+    animation: brut-fade-up .5s var(--brut-ease) backwards;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease);
+}
+
+/* Franja superior de color */
+.container-fluid.py-4 .card.h-100::before {
+    content: "";
+    display: block;
+    height: 10px;
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--accent-primary),
+        var(--accent-primary) 10px,
+        var(--accent-tertiary) 10px,
+        var(--accent-tertiary) 20px
+    );
+    border-bottom: 3px solid var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .card.h-100:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 var(--accent-primary) !important;
+}
+
+/* Entrada escalonada (el delay evita que todas aparezcan a la vez) */
+.container-fluid.py-4 .row > div:nth-child(3n+1) > .card.h-100 { animation-delay: .22s; }
+.container-fluid.py-4 .row > div:nth-child(3n+2) > .card.h-100 { animation-delay: .30s; }
+.container-fluid.py-4 .row > div:nth-child(3n+3) > .card.h-100 { animation-delay: .38s; }
+
+.container-fluid.py-4 .card.h-100 .card-body {
+    padding: 1.25rem;
+}
+
+/* Código de rastreo */
+.container-fluid.py-4 .card.h-100 .badge-primary {
+    background-color: var(--midnight-indigo) !important;
+    color: var(--vanilla-cream);
+    font-family: "Courier New", Courier, monospace;
+    letter-spacing: .06em;
+    box-shadow: 3px 3px 0 var(--accent-primary);
+}
+
+/* Monto */
+.container-fluid.py-4 .card.h-100 .h5.text-success {
+    padding: .15rem .6rem;
+    font-size: 1.15rem;
+    font-weight: 900 !important;
+    color: var(--midnight-indigo) !important;
+    background: var(--accent-secondary);
+    border: 2px solid var(--midnight-indigo);
+    box-shadow: 2px 2px 0 var(--midnight-indigo);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Lista de detalles */
+.container-fluid.py-4 .card.h-100 ul.list-unstyled {
+    padding: .85rem 1rem 0;
+    margin: 0 !important;
+    background: #fff;
+    border: 2px solid var(--midnight-indigo);
+    font-size: .85rem;
+    color: var(--midnight-indigo) !important;
+}
+
+.container-fluid.py-4 .card.h-100 ul.list-unstyled li {
+    padding-bottom: .6rem;
+    border-bottom: 1px dashed var(--cream-dark);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.container-fluid.py-4 .card.h-100 ul.list-unstyled li:last-child {
+    border-bottom: 0;
+}
+
+.container-fluid.py-4 .card.h-100 ul.list-unstyled strong {
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--midnight-light);
+}
+
+.container-fluid.py-4 .card.h-100 ul.list-unstyled i.text-primary {
+    color: var(--accent-primary) !important;
+}
+
+/* Pie del card */
+.container-fluid.py-4 .card.h-100 .border-top {
+    border-top: 3px dashed var(--midnight-indigo) !important;
+    color: var(--midnight-light) !important;
+}
+
+/* =========================
+   BADGES
+========================= */
+.container-fluid.py-4 .badge,
+.modal .badge {
+    display: inline-block;
+    border: 2px solid var(--midnight-indigo);
+    border-radius: 0;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.container-fluid.py-4 .badge-warning,
+.modal .badge-warning {
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo) !important;
+}
+
+.container-fluid.py-4 .badge-success,
+.modal .badge-success {
+    background: var(--accent-secondary);
+    color: var(--midnight-indigo);
+}
+
+.container-fluid.py-4 .badge-secondary,
+.modal .badge-secondary {
+    background: var(--cream-dark);
+    color: var(--midnight-indigo);
+}
+
+/* =========================
+   EMPTY STATE
+========================= */
+.container-fluid.py-4 .card.p-5.text-center {
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--cream-light),
+        var(--cream-light) 14px,
+        var(--cream-dark) 14px,
+        var(--cream-dark) 28px
+    ) !important;
+    border: var(--brut-border);
+    box-shadow: var(--brut-shadow) !important;
+}
+
+.container-fluid.py-4 .card.p-5.text-center i {
+    color: var(--midnight-indigo) !important;
+    opacity: .6;
+}
+
+.container-fluid.py-4 .card.p-5.text-center h5 {
+    font-weight: 900 !important;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: var(--midnight-indigo) !important;
+}
+
+.container-fluid.py-4 .card.p-5.text-center p {
+    color: var(--midnight-light) !important;
+    font-weight: 600;
+}
+
+/* =========================
+   PAGINATION
+========================= */
+.pagination {
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+
+.pagination .page-item .page-link {
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    color: var(--midnight-indigo);
+    background: var(--cream-light);
+    border: 3px solid var(--midnight-indigo);
+    border-radius: 0 !important;
+    font-weight: 800;
+    box-shadow: var(--brut-shadow-sm);
+    transition: transform var(--brut-speed) var(--brut-ease),
+    box-shadow var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease);
+}
+
+.pagination .page-item .page-link:hover {
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo);
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--midnight-indigo);
+}
+
+.pagination .page-item .page-link:focus {
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 2px;
+    box-shadow: var(--brut-shadow-sm);
+}
+
+.pagination .page-item.active .page-link {
+    background: var(--midnight-indigo);
+    color: var(--vanilla-cream);
+    border-color: var(--midnight-indigo);
+    box-shadow: 3px 3px 0 var(--accent-primary);
+}
+
+.pagination .page-item.disabled .page-link {
+    background: var(--cream-dark);
+    color: var(--midnight-light);
+    opacity: .6;
+    box-shadow: none;
+}
+
+/* =========================
+   MODAL
+   (z-index explícito: el modal queda siempre sobre el backdrop)
+========================= */
+.modal {
+    z-index: 1055;
+}
+
+.modal-backdrop {
+    z-index: 1050;
+}
+
+.modal-backdrop.show {
+    background-color: var(--midnight-dark);
+    opacity: .75;
+}
+
+.modal.fade .modal-dialog {
+    transform: translateY(24px);
+    transition: transform .25s var(--brut-ease);
+}
+
+.modal.show .modal-dialog {
+    transform: none;
+}
+
+.modal-content {
+    background-color: var(--cream-light) !important;
+    border: var(--brut-border) !important;
+    border-radius: 0 !important;
+    box-shadow: 10px 10px 0 var(--accent-primary);
+}
+
+.modal-header {
+    align-items: center;
+    padding: 1rem 1.25rem;
+    border-bottom: 4px solid var(--accent-primary);
+    border-radius: 0;
+}
+
+.modal-title {
+    font-weight: 900 !important;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.modal-header small {
+    display: inline-block;
+    padding: .1rem .5rem;
+    font-family: "Courier New", Courier, monospace;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--midnight-indigo);
+    background: var(--accent-tertiary);
+    border: 2px solid var(--vanilla-cream);
+}
+
+.modal-header .close {
+    opacity: 1;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    background: var(--accent-tertiary);
+    color: var(--midnight-indigo) !important;
+    border: 2px solid var(--vanilla-cream);
+    font-weight: 900;
+    text-shadow: none;
+    transition: transform var(--brut-speed) var(--brut-ease),
+    background-color var(--brut-speed) var(--brut-ease);
+}
+
+.modal-header .close:hover {
+    background: var(--color-danger);
+    transform: rotate(90deg);
+}
+
+.modal-body {
+    padding: 1.5rem 1.25rem;
+    color: var(--midnight-indigo);
+}
+
+.modal-body h6 {
+    display: inline-block;
+    padding: .25rem .6rem;
+    margin-bottom: .75rem;
+    font-size: .72rem;
+    font-weight: 900 !important;
+    letter-spacing: .1em;
+    color: var(--vanilla-cream) !important;
+    background: var(--midnight-indigo);
+    box-shadow: 3px 3px 0 var(--accent-primary);
+}
+
+.modal-body p {
+    font-size: .92rem;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.modal-body p strong {
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--midnight-light);
+}
+
+.modal-body hr {
+    border: 0;
+    border-top: 3px dashed var(--midnight-indigo);
+    opacity: .6;
+    margin: .5rem 0 1rem;
+}
+
+/* Historial de movimientos */
+.modal-body .border.rounded.p-3 {
+    position: relative;
+    background: #fff !important;
+    border: 2px solid var(--midnight-indigo) !important;
+    border-left: 8px solid var(--accent-primary) !important;
+    border-radius: 0 !important;
+    box-shadow: 3px 3px 0 var(--midnight-indigo);
+}
+
+.modal-body .border.rounded.p-3 > .d-flex strong {
+    font-size: .95rem;
+    font-weight: 900;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: var(--midnight-indigo);
+}
+
+.modal-body .border.rounded.p-3 small strong {
+    font-size: .68rem;
+}
+
+.modal-footer {
+    gap: .5rem;
+    padding: 1rem 1.25rem;
+    border-top: var(--brut-border);
+    background: var(--cream-dark);
+}
+
+/* Scroll del modal */
+.modal-dialog-scrollable .modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--midnight-indigo) var(--cream-dark);
+}
+
+/* =========================
+   ANIMATIONS
+========================= */
+@keyframes brut-fade-up {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+@media (max-width: 991.98px) {
+    .container-fluid.py-4 .card.h-100,
+    .container-fluid.py-4 > .card.shadow-sm.mb-4.p-4,
+    .container-fluid.py-4 .row.mb-4 > .col-md-12 > .card,
+    .container-fluid.py-4 > .d-flex.flex-column.mb-4 {
+        box-shadow: var(--brut-shadow-sm) !important;
+    }
+}
+
 @media (max-width: 767.98px) {
-    .container-fluid > .row.mb-4 .card.border-0.shadow-sm.p-3 {
+    /* Tarjeta resumen: apila total y monto */
+    .container-fluid.py-4 .row.mb-4 > .col-md-12 > .card {
         flex-direction: column !important;
         align-items: flex-start !important;
         gap: 1rem;
     }
-    .container-fluid > .row.mb-4 .card .text-right {
+
+    .container-fluid.py-4 .row.mb-4 > .col-md-12 > .card .text-right {
         text-align: left !important;
         padding-right: 0 !important;
+    }
+
+    /* Botones del filtro a ancho completo */
+    .container-fluid.py-4 > .card.shadow-sm.mb-4.p-4 .d-flex.justify-content-end {
+        flex-direction: column;
+        gap: .6rem;
+    }
+
+    .container-fluid.py-4 > .card.shadow-sm.mb-4.p-4 .d-flex.justify-content-end .btn {
+        width: 100%;
+        margin-right: 0 !important;
     }
 }
 
 @media (max-width: 575.98px) {
-    .container-fluid > .card.border-0.shadow-sm.mb-4.p-4,
-    .container-fluid > .row .card.border-0.shadow-sm.h-100,
-    .container-fluid > .row.mb-4 .card.border-0.shadow-sm.p-3 {
-        box-shadow: 5px 5px 0 var(--accent-primary) !important;
+    .container-fluid.py-4 {
+        padding-left: .75rem;
+        padding-right: .75rem;
     }
-    .container-fluid > .card form button[type="submit"].btn,
-    .container-fluid > .card form a.btn-outline-secondary {
-        width: 100%;
-        margin-bottom: .5rem;
+
+    .container-fluid.py-4 > .d-flex.flex-column.mb-4 {
+        padding: 1rem;
+    }
+
+    .container-fluid.py-4 .card.h-100 .card-body {
+        padding: 1rem;
+    }
+
+    .modal-content {
+        box-shadow: 5px 5px 0 var(--accent-primary);
+    }
+
+    .modal-body {
+        padding: 1.1rem .9rem;
+    }
+
+    .pagination .page-item .page-link {
+        min-width: 40px;
+        min-height: 40px;
     }
 }
 
-
-/* ==========================================================================
-   9) ACCESIBILIDAD: MOVIMIENTO REDUCIDO
-   ========================================================================== */
+/* =========================
+   REDUCED MOTION
+========================= */
 @media (prefers-reduced-motion: reduce) {
-    .container-fluid > .card.border-0.shadow-sm.mb-4.p-4,
-    .container-fluid > .row > [class*="col-"] {
-        animation: none;
-    }
-    .container-fluid > .row .card.border-0.shadow-sm.h-100,
-    .container-fluid > .d-flex.justify-content-center.mt-4 .page-item .page-link {
+    .container-fluid.py-4 > .d-flex.flex-column.mb-4,
+    .container-fluid.py-4 > .card,
+    .container-fluid.py-4 .row.mb-4 > .col-md-12 > .card,
+    .container-fluid.py-4 .card.h-100,
+    .modal.fade .modal-dialog {
+        animation: none !important;
         transition: none !important;
     }
-    .container-fluid > .row .card.border-0.shadow-sm.h-100:hover,
-    .container-fluid > .d-flex.justify-content-center.mt-4 .page-item .page-link:hover {
-        transform: none;
-    }
-    .container-fluid h2.fw-bold i {
-        transform: none;
+
+    .container-fluid.py-4 .btn,
+    .container-fluid.py-4 .form-control,
+    .modal .btn,
+    .modal-header .close,
+    .pagination .page-item .page-link {
+        transition: none !important;
     }
 }
