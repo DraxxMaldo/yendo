@@ -11,6 +11,8 @@ use App\Models\UsuarioCredencial;
 use App\Models\EmpleadoSucursal;
 use App\Models\CatalogoPrecio;
 use App\Models\Bitacora;
+use App\Mail\EncomiendaRegistradaMail;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
@@ -218,6 +220,22 @@ class EncomiendaController extends Controller
 
             $datosValidados = Encomienda::rules($request->all());
 
+            // Recuperar únicamente los datos del remitente seleccionado en el formulario.
+            $remitente = UsuarioCredencial::with('perfil')
+                ->findOrFail($datosValidados['id_usuario_remitente']);
+
+            $perfilRemitente = $remitente->perfil;
+            $nombreRemitente = trim(
+                ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+            );
+
+            if ($nombreRemitente === '') {
+                $nombreRemitente = 'Usuario';
+            }
+
+            $correoRemitente = $remitente->correo_electronico;
+            $nombreSucursalOrigen = $empleadoSucursal->establecimiento->nombre;
+
             // Insertar encomienda
             $encomienda = Encomienda::insertar($datosValidados);
 
@@ -239,8 +257,26 @@ class EncomiendaController extends Controller
 
             DB::commit();
 
+            // Enviar el correo únicamente después de confirmar el registro en la base de datos.
+            $mensajeExito = '¡Encomienda y transacción registrada con éxito! Monto total cobrado: $' . number_format($montoTotalTransaccion, 2);
+
+            try {
+                Mail::to($correoRemitente)->send(new EncomiendaRegistradaMail(
+                    $nombreRemitente,
+                    $correoRemitente,
+                    $nombreSucursalOrigen,
+                    $fechaHoraRegistro->copy()->setTimezone('America/El_Salvador')
+                ));
+            } catch (\Throwable $errorCorreo) {
+                report($errorCorreo);
+
+                return redirect()->route('encomiendas.create')
+                    ->with('success', $mensajeExito)
+                    ->with('warning', 'La encomienda fue guardada, pero no se pudo enviar el correo de notificación al remitente.');
+            }
+
             return redirect()->route('encomiendas.create')
-                ->with('success', '¡Encomienda y transacción registrada con éxito! Monto total cobrado: $' . number_format($montoTotalTransaccion, 2));
+                ->with('success', $mensajeExito);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
