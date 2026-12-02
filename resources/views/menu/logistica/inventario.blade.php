@@ -11,14 +11,21 @@
     @include('layouts.toast')
 
     <div class="container-fluid py-4">
-        <div class="d-flex flex-column mb-4">
-            <h2 class="fw-bold" style="color: var(--midnight-indigo);">
-                <i class="fas fa-warehouse mr-2" style="color: var(--accent-primary);"></i>
-                Inventario de mi Sucursal
-            </h2>
-            <p class="text-muted mb-0">
-                Paquetes disponibles físicamente en <strong>{{ $establecimiento->nombre }}</strong>.
-            </p>
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+            <div>
+                <h2 class="fw-bold" style="color: var(--midnight-indigo);">
+                    <i class="fas fa-warehouse mr-2" style="color: var(--accent-primary);"></i>
+                    Inventario de mi Sucursal
+                </h2>
+                <p class="text-muted mb-0">
+                    Paquetes disponibles físicamente en <strong>{{ $establecimiento->nombre }}</strong>.
+                </p>
+            </div>
+            <a href="{{ route('logistica.viajes.create') }}"
+               class="btn fw-bold rounded-pill px-4 py-2 mt-3 mt-md-0 shadow-sm"
+               style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                <i class="fas fa-route mr-2"></i> Preparar viaje
+            </a>
         </div>
 
         <div class="card border-0 shadow-sm mb-4 p-4"
