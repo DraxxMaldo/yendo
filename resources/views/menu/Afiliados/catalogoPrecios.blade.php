@@ -56,6 +56,27 @@
                     </h4>
                     <p class="text-muted small mb-4">Las versiones anteriores se conservan para respetar el precio de las encomiendas ya registradas.</p>
 
+                    <form action="{{ route('catalogo.precios.index') }}" method="GET" class="row align-items-end mb-3">
+                        <div class="col-md-5 col-lg-4 mb-2">
+                            <label for="filtro-estado-precio" class="fw-bold small text-uppercase">Filtrar por estado</label>
+                            <select name="estado" id="filtro-estado-precio" class="form-control">
+                                <option value="todos" {{ $estadoFiltro === 'todos' ? 'selected' : '' }}>Todos los precios</option>
+                                <option value="activos" {{ $estadoFiltro === 'activos' ? 'selected' : '' }}>Activos</option>
+                                <option value="inactivos" {{ $estadoFiltro === 'inactivos' ? 'selected' : '' }}>Inactivos / Históricos</option>
+                            </select>
+                        </div>
+                        <div class="col-auto mb-2">
+                            <button type="submit" class="btn fw-bold text-white" style="background-color: var(--midnight-indigo);">
+                                <i class="fas fa-filter mr-1"></i> Filtrar
+                            </button>
+                            @if($estadoFiltro !== 'todos')
+                                <a href="{{ route('catalogo.precios.index') }}" class="btn btn-outline-secondary">
+                                    Limpiar
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
@@ -96,7 +117,14 @@
                             @empty
                                 <tr>
                                     <td colspan="5" class="text-center py-4 text-muted">
-                                        <i class="fas fa-info-circle mr-1"></i> Aún no has registrado ningún precio en tu catálogo.
+                                        <i class="fas fa-info-circle mr-1"></i>
+                                        @if($estadoFiltro === 'activos')
+                                            No tienes precios activos en tu catálogo.
+                                        @elseif($estadoFiltro === 'inactivos')
+                                            No tienes precios históricos o inactivos.
+                                        @else
+                                            Aún no has registrado ningún precio en tu catálogo.
+                                        @endif
                                     </td>
                                 </tr>
                             @endforelse

@@ -11,16 +11,29 @@ use App\Models\Bitacora;
 class CatalogoPrecioController extends Controller
 {
     // Mostrar la lista de precios del usuario y el formulario de registro
-    public function index()
+    public function index(Request $request)
     {
-        $usuario = Auth::user();
+        $request->validate([
+            'estado' => ['nullable', 'in:todos,activos,inactivos'],
+        ]);
 
-        // Obtenemos únicamente los precios pertenecientes al usuario/empresa autenticado
-        $precios = CatalogoPrecio::where('id_usuario', $usuario->id_usuario)
+        $usuario = Auth::user();
+        $estadoFiltro = $request->query('estado', 'todos');
+
+        // Mantener el aislamiento por afiliado y filtrar únicamente sus versiones.
+        $consultaPrecios = CatalogoPrecio::where('id_usuario', $usuario->id_usuario);
+
+        if ($estadoFiltro === 'activos') {
+            $consultaPrecios->where('estado', true);
+        } elseif ($estadoFiltro === 'inactivos') {
+            $consultaPrecios->where('estado', false);
+        }
+
+        $precios = $consultaPrecios
             ->orderBy('nombre_prenda', 'ASC')
             ->get();
 
-        return view('menu.afiliados.catalogoPrecios', compact('precios'));
+        return view('menu.afiliados.catalogoPrecios', compact('precios', 'estadoFiltro'));
     }
 
     // Almacenar un nuevo precio en el catálogo
