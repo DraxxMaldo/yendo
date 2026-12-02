@@ -16,6 +16,7 @@ use App\Http\Controllers\EmpleadoSucursalController;
 use App\Http\Controllers\EncomiendaController;
 use App\Http\Controllers\CatalogoPrecioController;
 use App\Http\Controllers\AuditoriaCajaController;
+use App\Http\Controllers\LogisticaController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -144,4 +145,11 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::get('/encomiendas/registrar', [EncomiendaController::class, 'create'])->name('encomiendas.create');
     Route::post('/encomiendas/registrar', [EncomiendaController::class, 'store'])->name('encomiendas.store');
     Route::get('/auditoria/paquetes', [AuditoriaCajaController::class, 'index'])->name('auditoria.paquetes');
+});
+
+// ==========================================
+// 7. RUTAS PARA ROL LOGÍSTICA
+// ==========================================
+Route::middleware(['auth', "rol:Logistica"])->group(function () {
+    Route::get('/logistica/inventario', [LogisticaController::class, 'index'])->name('logistica.inventario');
 });
