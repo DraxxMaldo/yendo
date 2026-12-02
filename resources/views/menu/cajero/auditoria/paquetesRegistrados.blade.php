@@ -128,7 +128,8 @@
                                         <i class="fas fa-dollar-sign mr-1 text-primary"></i> <strong>Valor Declarado:</strong> ${{ $encomienda ? number_format($encomienda->valor_declarado_producto, 2) : '0.00' }}
                                     </li>
                                     <li class="mb-2">
-                                        <i class="fas fa-user-friends mr-1 text-primary"></i> <strong>Remitente ID:</strong> {{ $encomienda ? $encomienda->id_usuario_remitente : 'N/D' }}
+                                        <i class="fas fa-envelope mr-1 text-primary"></i> <strong>Remitente:</strong>
+                                        {{ $encomienda && $encomienda->remitente ? $encomienda->remitente->correo_electronico : 'N/D' }}
                                     </li>
                                 </ul>
                             </div>
@@ -139,8 +140,154 @@
                                 <span class="badge badge-secondary">Transacción #{{ $tx->id_transaccion }}</span>
                             </div>
 
+                            <div class="mt-3">
+                                @if($encomienda)
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-sm btn-block fw-bold"
+                                            data-toggle="modal"
+                                            data-target="#detalleEncomiendaModal{{ $tx->id_transaccion }}">
+                                        <i class="fas fa-eye mr-1"></i> Ver detalles de la encomienda
+                                    </button>
+                                @endif
+                            </div>
+
                         </div>
                     </div>
+                    @if($encomienda)
+                        <div class="modal fade" id="detalleEncomiendaModal{{ $tx->id_transaccion }}" tabindex="-1"
+                             role="dialog" aria-labelledby="detalleEncomiendaTitulo{{ $tx->id_transaccion }}" aria-hidden="true">
+                            <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+                                <div class="modal-content" style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo); border-radius: 10px;">
+                                    <div class="modal-header" style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                                        <div>
+                                            <h5 class="modal-title fw-bold mb-1" id="detalleEncomiendaTitulo{{ $tx->id_transaccion }}">
+                                                <i class="fas fa-box-open mr-2"></i> Detalle de la encomienda
+                                            </h5>
+                                            <small>{{ $encomienda->codigo_rastreo }}</small>
+                                        </div>
+                                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Información del remitente</h6>
+                                                <p class="mb-1">
+                                                    <strong>Nombre:</strong>
+                                                    @if($encomienda->remitente && $encomienda->remitente->perfil)
+                                                        {{ trim($encomienda->remitente->perfil->nombres . ' ' . $encomienda->remitente->perfil->apellidos) }}
+                                                    @else
+                                                        N/D
+                                                    @endif
+                                                </p>
+                                                <p class="mb-1">
+                                                    <strong>Correo:</strong>
+                                                    {{ optional($encomienda->remitente)->correo_electronico ?? 'N/D' }}
+                                                </p>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Identificación y registro</h6>
+                                                <p class="mb-1"><strong>ID de encomienda:</strong> {{ $encomienda->id_encomienda }}</p>
+                                                <p class="mb-1"><strong>Código:</strong> {{ $encomienda->codigo_rastreo }}</p>
+                                                <p class="mb-1">
+                                                    <strong>Fecha de ingreso:</strong>
+                                                    {{ optional($encomienda->fecha_ingreso)->format('d/m/Y H:i:s') ?? 'N/D' }}
+                                                </p>
+                                            </div>
+                                            <div class="col-12"><hr></div>
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Establecimientos</h6>
+                                                <p class="mb-1">
+                                                    <strong>Origen:</strong>
+                                                    {{ optional($encomienda->origen)->nombre ?? 'N/D' }}
+                                                </p>
+                                                <p class="mb-1">
+                                                    <strong>Destino:</strong>
+                                                    {{ optional($encomienda->destino)->nombre ?? 'Sin destino asignado' }}
+                                                </p>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Servicio y tarifa</h6>
+                                                <p class="mb-1">
+                                                    <strong>Tipo de envío:</strong>
+                                                    {{ optional($encomienda->tipoEnvio)->nombre_tipo ?? 'N/D' }}
+                                                </p>
+                                                <p class="mb-1">
+                                                    <strong>Tarifa asociada:</strong>
+                                                    @if($encomienda->catalogoPrecio)
+                                                        {{ $encomienda->catalogoPrecio->nombre_prenda }} — ${{ number_format($encomienda->catalogoPrecio->precio, 2) }}
+                                                    @else
+                                                        N/D
+                                                    @endif
+                                                </p>
+                                            </div>
+                                            <div class="col-12"><hr></div>
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Información del paquete</h6>
+                                                <p class="mb-1">
+                                                    <strong>Valor declarado:</strong>
+                                                    ${{ number_format($encomienda->valor_declarado_producto, 2) }}
+                                                </p>
+                                                <p class="mb-1">
+                                                    <strong>Pago contraentrega:</strong>
+                                                    @if($encomienda->es_pago_contraentrega)
+                                                        <span class="badge badge-warning text-dark">Sí</span>
+                                                    @else
+                                                        <span class="badge badge-success">No (Pagado)</span>
+                                                    @endif
+                                                </p>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary">Información de la transacción</h6>
+                                                <p class="mb-1"><strong>ID de transacción:</strong> {{ $tx->id_transaccion }}</p>
+                                                <p class="mb-1">
+                                                    <strong>Concepto:</strong>
+                                                    {{ optional($tx->concepto)->nombre_concepto ?? 'Transacción de Paquete' }}
+                                                </p>
+                                                <p class="mb-1"><strong>Monto:</strong> ${{ number_format($tx->monto, 2) }}</p>
+                                                <p class="mb-1">
+                                                    <strong>Fecha de transacción:</strong>
+                                                    {{ optional($tx->fecha_transaccion)->format('d/m/Y H:i:s') ?? 'N/D' }}
+                                                </p>
+                                            </div>
+                                            <div class="col-12"><hr></div>
+                                            <div class="col-12">
+                                                <h6 class="font-weight-bold text-uppercase text-secondary mb-3">Historial de movimientos</h6>
+                                                @forelse($encomienda->historialMovimientos as $movimiento)
+                                                    <div class="border rounded p-3 mb-2 bg-white">
+                                                        <div class="d-flex justify-content-between flex-wrap">
+                                                            <strong>{{ $movimiento->estado_fisico }}</strong>
+                                                            <small class="text-muted">
+                                                                {{ optional($movimiento->fecha_hora)->format('d/m/Y H:i:s') ?? 'Fecha no disponible' }}
+                                                            </small>
+                                                        </div>
+                                                        <small class="d-block mt-1">
+                                                            <strong>Responsable:</strong>
+                                                            @if($movimiento->gestor && $movimiento->gestor->perfil)
+                                                                {{ trim($movimiento->gestor->perfil->nombres . ' ' . $movimiento->gestor->perfil->apellidos) }}
+                                                            @else
+                                                                {{ optional($movimiento->gestor)->correo_electronico ?? 'N/D' }}
+                                                            @endif
+                                                        </small>
+                                                        <small class="d-block">
+                                                            <strong>Establecimiento:</strong>
+                                                            {{ optional($movimiento->establecimiento)->nombre ?? 'Sin establecimiento asociado' }}
+                                                        </small>
+                                                    </div>
+                                                @empty
+                                                    <p class="text-muted small mb-0">Esta encomienda todavía no tiene movimientos registrados.</p>
+                                                @endforelse
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cerrar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             @empty
                 <div class="col-12">
