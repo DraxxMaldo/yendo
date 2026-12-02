@@ -17,7 +17,16 @@ class AuditoriaCajaController extends Controller
         $contraentrega = $request->input('contraentrega');
 
         // Consulta base filtrada por el cajero autenticado
-        $query = TransaccionPaquete::with(['encomienda.remitente', 'encomienda.origen', 'encomienda.destino', 'concepto'])
+        $query = TransaccionPaquete::with([
+            'encomienda.remitente.perfil',
+            'encomienda.origen',
+            'encomienda.destino',
+            'encomienda.tipoEnvio',
+            'encomienda.catalogoPrecio',
+            'encomienda.historialMovimientos.gestor.perfil',
+            'encomienda.historialMovimientos.establecimiento',
+            'concepto'
+        ])
             ->where('id_usuario_cajero', $usuario->id_usuario)
             ->orderBy('fecha_transaccion', 'DESC');
 
