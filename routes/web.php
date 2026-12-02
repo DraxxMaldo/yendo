@@ -112,6 +112,7 @@ Route::middleware(['auth', "rol:{$roles[1]}"])->group(function () {
         //Gestionar su catalogo
         Route::get('/catalogo-precios', [CatalogoPrecioController::class, 'index'])->name('catalogo.precios.index');
         Route::post('/catalogo-precios', [CatalogoPrecioController::class, 'store'])->name('catalogo.precios.store');
+        Route::put('/catalogo-precios/{id}', [CatalogoPrecioController::class, 'update'])->name('catalogo.precios.update');
 
 
 
