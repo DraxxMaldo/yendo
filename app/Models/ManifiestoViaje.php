@@ -15,6 +15,9 @@ class ManifiestoViaje extends Model
 
     protected $fillable = [
         'id_usuario_repartidor',
+        'id_establecimiento_origen',
+        'id_establecimiento_destino',
+        'id_usuario_logistica_creador',
         'placa_vehiculo',
         'fecha_salida',
         'estado_viaje',
@@ -22,6 +25,9 @@ class ManifiestoViaje extends Model
 
     protected $casts = [
         'id_usuario_repartidor' => 'integer',
+        'id_establecimiento_origen' => 'integer',
+        'id_establecimiento_destino' => 'integer',
+        'id_usuario_logistica_creador' => 'integer',
         'fecha_salida' => 'datetime',
     ];
 
@@ -29,6 +35,15 @@ class ManifiestoViaje extends Model
     {
         return [
             'id_usuario_repartidor' => ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
+            'id_establecimiento_origen' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
+            'id_establecimiento_destino' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
+            'id_usuario_logistica_creador' => [
+                'required',
+                'integer',
+                Rule::exists('usuarios_credenciales', 'id_usuario')->where(function ($query) {
+                    $query->where('id_rol', 5); // 5: Logística
+                }),
+            ],
             'placa_vehiculo' => ['required', 'string', 'max:20'],
             'fecha_salida' => ['nullable', 'date'],
             'estado_viaje' => [
@@ -45,10 +60,25 @@ class ManifiestoViaje extends Model
         return Validator::make($datos, static::validaciones($id))->validate();
     }
 
-    // RELACIONES[cite: 5]
+    // RELACIONES
     public function repartidor()
     {
         return $this->belongsTo(UsuarioCredencial::class, 'id_usuario_repartidor', 'id_usuario');
+    }
+
+    public function sucursalOrigen()
+    {
+        return $this->belongsTo(Establecimiento::class, 'id_establecimiento_origen', 'id_establecimiento');
+    }
+
+    public function sucursalDestino()
+    {
+        return $this->belongsTo(Establecimiento::class, 'id_establecimiento_destino', 'id_establecimiento');
+    }
+
+    public function creadorLogistica()
+    {
+        return $this->belongsTo(UsuarioCredencial::class, 'id_usuario_logistica_creador', 'id_usuario');
     }
 
     public function detallesViaje()
@@ -59,7 +89,12 @@ class ManifiestoViaje extends Model
     // LECTURA
     public static function mostrarTodos(): Collection
     {
-        return ManifiestoViaje::with('repartidor')->orderBy('id_viaje', 'DESC')->get();
+        return ManifiestoViaje::with([
+            'repartidor',
+            'sucursalOrigen',
+            'sucursalDestino',
+            'creadorLogistica',
+        ])->orderBy('id_viaje', 'DESC')->get();
     }
 
     public static function contarTodos(): int
