@@ -239,6 +239,17 @@ class EncomiendaController extends Controller
             // Insertar encomienda
             $encomienda = Encomienda::insertar($datosValidados);
 
+            // Registrar el ingreso inicial de la encomienda en su sucursal de origen.
+            // La consulta previa evita duplicar el movimiento si ya existe historial para este paquete.
+            if (!$encomienda->historialMovimientos()->exists()) {
+                $encomienda->historialMovimientos()->create([
+                    'estado_fisico' => 'Ingresado',
+                    'id_usuario_gestor' => $usuario->id_usuario,
+                    'id_establecimiento_actual' => $empleadoSucursal->id_establecimiento,
+                    'fecha_hora' => $fechaHoraRegistro,
+                ]);
+            }
+
             // Registrar automáticamente en transacciones_paquetes
             DB::table('transacciones_paquetes')->insert([
                 'id_encomienda'     => $encomienda->id_encomienda,
