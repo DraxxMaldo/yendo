@@ -17,6 +17,7 @@ use App\Http\Controllers\EncomiendaController;
 use App\Http\Controllers\CatalogoPrecioController;
 use App\Http\Controllers\AuditoriaCajaController;
 use App\Http\Controllers\LogisticaController;
+use App\Http\Controllers\RepartidorController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -154,4 +155,11 @@ Route::middleware(['auth', "rol:Logistica"])->group(function () {
     Route::get('/logistica/inventario', [LogisticaController::class, 'index'])->name('logistica.inventario');
     Route::get('/logistica/viajes/crear', [LogisticaController::class, 'create'])->name('logistica.viajes.create');
     Route::post('/logistica/viajes', [LogisticaController::class, 'store'])->name('logistica.viajes.store');
+});
+
+// ==========================================
+// 8. RUTAS PARA ROL REPARTIDOR
+// ==========================================
+Route::middleware(['auth', "rol:Repartidor"])->group(function () {
+    Route::get('/repartidor/viajes', [RepartidorController::class, 'index'])->name('repartidor.viajes');
 });
