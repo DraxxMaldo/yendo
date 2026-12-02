@@ -52,9 +52,9 @@
             <div class="col-md-8">
                 <div class="card border-0 shadow-lg p-4" style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo) !important; border-radius: 10px;">
                     <h4 class="fw-bold mb-3" style="color: var(--midnight-indigo);">
-                        <i class="fas fa-list-alt mr-2" style="color: var(--accent-primary);"></i> Tu Catálogo Actual
+                        <i class="fas fa-list-alt mr-2" style="color: var(--accent-primary);"></i> Catálogo e Historial de Precios
                     </h4>
-                    <p class="text-muted small mb-4">Listado de tarifas disponibles para las operaciones en tus establecimientos.</p>
+                    <p class="text-muted small mb-4">Las versiones anteriores se conservan para respetar el precio de las encomiendas ya registradas.</p>
 
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
@@ -64,6 +64,7 @@
                                 <th class="py-3">Prenda / Servicio</th>
                                 <th class="py-3">Precio Estándar</th>
                                 <th class="py-3 text-center">Estado</th>
+                                <th class="py-3 text-center">Acciones</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -76,13 +77,25 @@
                                         @if($item->estado)
                                             <span class="badge badge-success px-3 py-2">Activo</span>
                                         @else
-                                            <span class="badge badge-secondary px-3 py-2">Inactivo</span>
+                                            <span class="badge badge-secondary px-3 py-2">Histórico</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if($item->estado)
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    data-toggle="modal"
+                                                    data-target="#editarPrecioModal{{ $item->id_precio }}">
+                                                <i class="fas fa-edit mr-1"></i> Editar
+                                            </button>
+                                        @else
+                                            <span class="text-muted small">Versión conservada</span>
                                         @endif
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center py-4 text-muted">
+                                    <td colspan="5" class="text-center py-4 text-muted">
                                         <i class="fas fa-info-circle mr-1"></i> Aún no has registrado ningún precio en tu catálogo.
                                     </td>
                                 </tr>
@@ -94,5 +107,82 @@
             </div>
 
         </div>
+
+        {{-- Formularios de edición: cada cambio crea una nueva versión del precio. --}}
+        @foreach($precios->where('estado', true) as $item)
+            @php
+                $mostrarModalConErrores = $errors->any()
+                    && (string) old('_precio_edicion_id') === (string) $item->id_precio;
+            @endphp
+
+            <div class="modal fade" id="editarPrecioModal{{ $item->id_precio }}" tabindex="-1"
+                 role="dialog" aria-labelledby="editarPrecioTitulo{{ $item->id_precio }}" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content" style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo); border-radius: 10px;">
+                        <div class="modal-header" style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                            <h5 class="modal-title fw-bold" id="editarPrecioTitulo{{ $item->id_precio }}">
+                                <i class="fas fa-edit mr-2"></i> Editar tarifa
+                            </h5>
+                            <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+
+                        <form action="{{ route('catalogo.precios.update', $item->id_precio) }}" method="POST">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="_precio_edicion_id" value="{{ $item->id_precio }}">
+
+                            <div class="modal-body">
+                                <div class="form-group mb-3">
+                                    <label class="fw-bold small text-uppercase">Nombre de la Prenda / Servicio</label>
+                                    <input type="text" name="nombre_prenda"
+                                           class="form-control @if($mostrarModalConErrores && $errors->has('nombre_prenda')) is-invalid @endif"
+                                           value="{{ $mostrarModalConErrores ? old('nombre_prenda', $item->nombre_prenda) : $item->nombre_prenda }}"
+                                           maxlength="100" required>
+                                    @if($mostrarModalConErrores)
+                                        @error('nombre_prenda') <small class="text-danger">{{ $message }}</small> @enderror
+                                    @endif
+                                </div>
+
+                                <div class="form-group mb-2">
+                                    <label class="fw-bold small text-uppercase">Precio Estándar ($)</label>
+                                    <div class="input-group">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text bg-white">$</span>
+                                        </div>
+                                        <input type="number" step="0.01" min="0" name="precio"
+                                               class="form-control @if($mostrarModalConErrores && $errors->has('precio')) is-invalid @endif"
+                                               value="{{ $mostrarModalConErrores ? old('precio', $item->precio) : number_format($item->precio, 2, '.', '') }}"
+                                               required>
+                                    </div>
+                                    @if($mostrarModalConErrores)
+                                        @error('precio') <small class="text-danger">{{ $message }}</small> @enderror
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn fw-bold text-white" style="background-color: var(--midnight-indigo);">
+                                    <i class="fas fa-save mr-1"></i> Guardar nueva versión
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            @if($mostrarModalConErrores)
+                @push('scripts')
+                    <script>
+                        $(function () {
+                            $('#editarPrecioModal{{ $item->id_precio }}').modal('show');
+                        });
+                    </script>
+                @endpush
+            @endif
+        @endforeach
+
     </div>
 @endsection
