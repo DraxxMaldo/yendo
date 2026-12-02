@@ -18,6 +18,7 @@ class ManifiestoViaje extends Model
         'id_establecimiento_origen',
         'id_establecimiento_destino',
         'id_usuario_logistica_creador',
+        'id_usuario_logistica_despacho',
         'placa_vehiculo',
         'fecha_salida',
         'estado_viaje',
@@ -28,6 +29,7 @@ class ManifiestoViaje extends Model
         'id_establecimiento_origen' => 'integer',
         'id_establecimiento_destino' => 'integer',
         'id_usuario_logistica_creador' => 'integer',
+        'id_usuario_logistica_despacho' => 'integer',
         'fecha_salida' => 'datetime',
     ];
 
@@ -39,6 +41,13 @@ class ManifiestoViaje extends Model
             'id_establecimiento_destino' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_usuario_logistica_creador' => [
                 'required',
+                'integer',
+                Rule::exists('usuarios_credenciales', 'id_usuario')->where(function ($query) {
+                    $query->where('id_rol', 5); // 5: Logística
+                }),
+            ],
+            'id_usuario_logistica_despacho' => [
+                'nullable',
                 'integer',
                 Rule::exists('usuarios_credenciales', 'id_usuario')->where(function ($query) {
                     $query->where('id_rol', 5); // 5: Logística
@@ -81,6 +90,11 @@ class ManifiestoViaje extends Model
         return $this->belongsTo(UsuarioCredencial::class, 'id_usuario_logistica_creador', 'id_usuario');
     }
 
+    public function confirmadorDespacho()
+    {
+        return $this->belongsTo(UsuarioCredencial::class, 'id_usuario_logistica_despacho', 'id_usuario');
+    }
+
     public function detallesViaje()
     {
         return $this->hasMany(DetalleViajeEncomienda::class, 'id_viaje', 'id_viaje');
@@ -94,6 +108,7 @@ class ManifiestoViaje extends Model
             'sucursalOrigen',
             'sucursalDestino',
             'creadorLogistica',
+            'confirmadorDespacho',
         ])->orderBy('id_viaje', 'DESC')->get();
     }
 

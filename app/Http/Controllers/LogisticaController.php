@@ -6,11 +6,14 @@ use App\Models\DetalleViajeEncomienda;
 use App\Models\EmpleadoSucursal;
 use App\Models\Encomienda;
 use App\Models\Establecimiento;
+use App\Models\HistorialMovimiento;
 use App\Models\ManifiestoViaje;
 use App\Models\UsuarioCredencial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class LogisticaController extends Controller
@@ -353,6 +356,207 @@ class LogisticaController extends Controller
         return redirect()
             ->route('logistica.inventario')
             ->with('success', "Manifiesto #{$manifiesto->id_viaje} creado correctamente con " . count($idsPaquetes) . ' paquete(s).');
+    }
+
+    /**
+     * Lista los manifiestos creados desde la sucursal asignada al usuario de logística.
+     */
+    public function viajes()
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $establecimiento = $empleadoSucursal->establecimiento;
+
+        $viajes = ManifiestoViaje::query()
+            ->where('id_establecimiento_origen', $establecimiento->id_establecimiento)
+            ->with([
+                'sucursalOrigen',
+                'sucursalDestino',
+                'repartidor.perfil',
+                'confirmadorDespacho.perfil',
+                'detallesViaje.encomienda.remitente.perfil',
+            ])
+            ->withCount('detallesViaje')
+            ->orderByDesc('id_viaje')
+            ->paginate(8)
+            ->withQueryString();
+
+        return view('menu.logistica.viajes', compact('viajes', 'establecimiento'));
+    }
+
+    /**
+     * Confirma la salida física de todos los paquetes de un manifiesto.
+     * La actualización del manifiesto y la creación de sus movimientos son atómicas.
+     */
+    public function despachar(Request $request, int $id)
+    {
+        $datos = $request->validate([
+            'fecha_dispositivo' => ['nullable', 'date'],
+        ]);
+
+        // Obtener la hora antes de abrir la transacción para no mantener bloqueos durante la petición externa.
+        $fechaHoraDespacho = $this->obtenerFechaHoraDespacho(
+            $datos['fecha_dispositivo'] ?? null
+        );
+
+        if (!$fechaHoraDespacho) {
+            return back()
+                ->withErrors([
+                    'despacho' => 'No fue posible obtener una fecha y hora válida desde internet ni desde el dispositivo. Comprueba el reloj e inténtalo nuevamente.',
+                ])
+                ->withInput();
+        }
+
+        $usuario = Auth::user();
+
+        $manifiesto = DB::transaction(function () use ($id, $usuario, $fechaHoraDespacho) {
+            // Bloquear la asignación para trabajar con la sucursal que tiene actualmente el usuario.
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'despacho' => 'Tu usuario de logística no tiene una sucursal asignada.',
+                ]);
+            }
+
+            // El manifiesto solo puede despacharse desde la sucursal de origen asignada al usuario.
+            $manifiesto = ManifiestoViaje::where('id_viaje', $id)
+                ->where('id_establecimiento_origen', $empleadoSucursal->id_establecimiento)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$manifiesto) {
+                abort(404, 'El manifiesto no existe o no pertenece a tu sucursal.');
+            }
+
+            // Impedir confirmar dos veces el mismo manifiesto.
+            if ($manifiesto->estado_viaje !== 'Programado') {
+                throw ValidationException::withMessages([
+                    'despacho' => 'Este manifiesto ya fue despachado o no se encuentra en estado Programado.',
+                ]);
+            }
+
+            // Bloquear los detalles para conservar estable la lista de paquetes durante el despacho.
+            $detalles = DetalleViajeEncomienda::where('id_viaje', $manifiesto->id_viaje)
+                ->orderBy('id_encomienda')
+                ->lockForUpdate()
+                ->get();
+
+            if ($detalles->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'despacho' => 'No se puede despachar un manifiesto sin encomiendas.',
+                ]);
+            }
+
+            $idsEncomiendas = $detalles->pluck('id_encomienda')->map(fn ($idEncomienda) => (int) $idEncomienda)->all();
+
+            // Bloquear los paquetes y verificar que todos continúen físicamente en la sucursal de origen.
+            $encomiendas = Encomienda::whereIn('id_encomienda', $idsEncomiendas)
+                ->orderBy('id_encomienda')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id_encomienda');
+
+            if ($encomiendas->count() !== count($idsEncomiendas)) {
+                throw ValidationException::withMessages([
+                    'despacho' => 'No fue posible localizar todas las encomiendas del manifiesto. No se registró la salida.',
+                ]);
+            }
+
+            foreach ($idsEncomiendas as $idEncomienda) {
+                $encomienda = $encomiendas->get($idEncomienda);
+
+                // Se obtiene el último movimiento usando la misma regla de orden que el inventario.
+                $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $idEncomienda)
+                    ->orderByDesc('fecha_hora')
+                    ->orderByDesc('id_movimiento')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (
+                    !$ultimoMovimiento
+                    || $ultimoMovimiento->estado_fisico !== 'Ingresado'
+                    || (int) $ultimoMovimiento->id_establecimiento_actual !== (int) $empleadoSucursal->id_establecimiento
+                ) {
+                    throw ValidationException::withMessages([
+                        'despacho' => "La encomienda {$encomienda->codigo_rastreo} ya no está ingresada en esta sucursal. No se registró la salida de ningún paquete.",
+                    ]);
+                }
+            }
+
+            // Crear un nuevo movimiento por paquete; el historial anterior nunca se modifica.
+            foreach ($idsEncomiendas as $idEncomienda) {
+                HistorialMovimiento::create([
+                    'id_encomienda' => $idEncomienda,
+                    'estado_fisico' => 'En Tránsito',
+                    'id_usuario_gestor' => $usuario->id_usuario,
+                    'id_establecimiento_actual' => null,
+                    'fecha_hora' => $fechaHoraDespacho->copy(),
+                ]);
+            }
+
+            // Actualizar el manifiesto al final: cualquier error anterior revierte también estos movimientos.
+            $manifiesto->estado_viaje = 'En Curso';
+            $manifiesto->fecha_salida = $fechaHoraDespacho;
+            $manifiesto->id_usuario_logistica_despacho = $usuario->id_usuario;
+            $manifiesto->save();
+
+            return $manifiesto;
+        });
+
+        return redirect()
+            ->route('logistica.viajes.index')
+            ->with('success', "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje()->count()} paquete(s) ahora están En Tránsito.");
+    }
+
+    /**
+     * Mantiene la misma prioridad de hora utilizada al registrar encomiendas:
+     * hora de internet para El Salvador y fecha del dispositivo como respaldo.
+     */
+    private function obtenerFechaHoraDespacho(?string $fechaDispositivo): ?Carbon
+    {
+        $fechaHoraDespacho = null;
+
+        try {
+            $respuestaHora = Http::acceptJson()
+                ->connectTimeout(1)
+                ->timeout(2)
+                ->get('https://timeapi.io/api/Time/current/zone', [
+                    'timeZone' => 'America/El_Salvador',
+                ]);
+
+            $fechaHoraInternet = $respuestaHora->json('dateTime');
+            $zonaHorariaInternet = $respuestaHora->json('timeZone');
+
+            if (
+                $respuestaHora->successful()
+                && $zonaHorariaInternet === 'America/El_Salvador'
+                && is_string($fechaHoraInternet)
+                && $fechaHoraInternet !== ''
+            ) {
+                try {
+                    $fechaHoraDespacho = Carbon::parse($fechaHoraInternet, 'America/El_Salvador');
+                } catch (\Throwable $e) {
+                    $fechaHoraDespacho = null;
+                }
+            }
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            $fechaHoraDespacho = null;
+        }
+
+        if (!$fechaHoraDespacho && is_string($fechaDispositivo) && $fechaDispositivo !== '') {
+            try {
+                $fechaHoraDespacho = Carbon::parse(
+                    $fechaDispositivo,
+                    'UTC'
+                )->setTimezone('America/El_Salvador');
+            } catch (\Throwable $e) {
+                $fechaHoraDespacho = null;
+            }
+        }
+
+        return $fechaHoraDespacho;
     }
 
     private function obtenerEmpleadoLogistica(): EmpleadoSucursal

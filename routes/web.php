@@ -153,8 +153,10 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
 // ==========================================
 Route::middleware(['auth', "rol:Logistica"])->group(function () {
     Route::get('/logistica/inventario', [LogisticaController::class, 'index'])->name('logistica.inventario');
+    Route::get('/logistica/viajes', [LogisticaController::class, 'viajes'])->name('logistica.viajes.index');
     Route::get('/logistica/viajes/crear', [LogisticaController::class, 'create'])->name('logistica.viajes.create');
     Route::post('/logistica/viajes', [LogisticaController::class, 'store'])->name('logistica.viajes.store');
+    Route::post('/logistica/viajes/{id}/despachar', [LogisticaController::class, 'despachar'])->name('logistica.viajes.despachar');
 });
 
 // ==========================================
