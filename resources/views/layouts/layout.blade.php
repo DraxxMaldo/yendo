@@ -261,6 +261,18 @@
                         </li>
                     @endif
 
+
+                    {{-- Menú Inventario de Paquetes (Visible para rol Logística) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 5)
+                        <li class="nav-item" id="sidebar-item-inventario-logistica">
+                            <a href="{{ route('logistica.inventario') }}" id="sidebar-link-inventario-logistica" title="Inventario de Paquetes"
+                               class="nav-link {{ request()->routeIs('logistica.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('logistica.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-warehouse" id="sidebar-icon-inventario-logistica" aria-hidden="true"></i>
+                                <p id="sidebar-label-inventario-logistica">Inventario de Paquetes</p>
+                            </a>
+                        </li>
+                    @endif
                 </ul>
             </nav>
         </div>
