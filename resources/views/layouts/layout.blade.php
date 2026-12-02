@@ -273,6 +273,18 @@
                             </a>
                         </li>
                     @endif
+
+                    {{-- Menú de viajes asignados (Visible para rol Repartidor) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 6)
+                        <li class="nav-item" id="sidebar-item-viajes-repartidor">
+                            <a href="{{ route('repartidor.viajes') }}" id="sidebar-link-viajes-repartidor" title="Mis viajes asignados"
+                               class="nav-link {{ request()->routeIs('repartidor.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('repartidor.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-route" id="sidebar-icon-viajes-repartidor" aria-hidden="true"></i>
+                                <p id="sidebar-label-viajes-repartidor">Mis viajes asignados</p>
+                            </a>
+                        </li>
+                    @endif
                 </ul>
             </nav>
         </div>
