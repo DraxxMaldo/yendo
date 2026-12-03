@@ -323,6 +323,10 @@ class LogisticaController extends Controller
                     ->whereHas('viaje', function ($query) {
                         $query->whereIn('estado_viaje', ['Programado', 'En Curso']);
                     })
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('estado_recepcion')
+                            ->orWhereNotIn('estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    })
                     ->exists();
 
                 if ($reservado) {
