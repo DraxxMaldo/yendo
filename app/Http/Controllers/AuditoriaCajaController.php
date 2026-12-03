@@ -24,6 +24,7 @@ class AuditoriaCajaController extends Controller
             'encomienda.tipoEnvio',
             'encomienda.catalogoPrecio',
             'encomienda.historialMovimientos.gestor.perfil',
+            'encomienda.historialMovimientos.gestor.empleadoSucursal.establecimiento',
             'encomienda.historialMovimientos.establecimiento',
             'concepto'
         ])
