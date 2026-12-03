@@ -21,11 +21,17 @@
                     Paquetes disponibles físicamente en <strong>{{ $establecimiento->nombre }}</strong>.
                 </p>
             </div>
-            <a href="{{ route('logistica.viajes.create') }}"
-               class="btn fw-bold rounded-pill px-4 py-2 mt-3 mt-md-0 shadow-sm"
-               style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
-                <i class="fas fa-route mr-2"></i> Preparar viaje
-            </a>
+            <div class="d-flex flex-column flex-sm-row mt-3 mt-md-0">
+                <a href="{{ route('logistica.viajes.index') }}"
+                   class="btn btn-outline-primary fw-bold rounded-pill px-4 py-2 mr-sm-2 mb-2 mb-sm-0">
+                    <i class="fas fa-clipboard-list mr-2"></i> Ver viajes
+                </a>
+                <a href="{{ route('logistica.viajes.create') }}"
+                   class="btn fw-bold rounded-pill px-4 py-2 shadow-sm"
+                   style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                    <i class="fas fa-route mr-2"></i> Preparar viaje
+                </a>
+            </div>
         </div>
 
         <div class="card border-0 shadow-sm mb-4 p-4"
