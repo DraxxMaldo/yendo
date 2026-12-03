@@ -7,6 +7,7 @@ use App\Models\EmpleadoSucursal;
 use App\Models\Encomienda;
 use App\Models\Establecimiento;
 use App\Models\HistorialMovimiento;
+use App\Models\IncidenciaRecepcion;
 use App\Models\ManifiestoViaje;
 use App\Models\UsuarioCredencial;
 use Illuminate\Http\Request;
@@ -77,7 +78,11 @@ class LogisticaController extends Controller
                         'detalle_viaje.id_encomienda',
                         'encomiendas.id_encomienda'
                     )
-                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso']);
+                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso'])
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('detalle_viaje.estado_recepcion')
+                            ->orWhereNotIn('detalle_viaje.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    });
             });
 
         if ($buscar !== '') {
@@ -510,6 +515,355 @@ class LogisticaController extends Controller
             ->with('success', "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje()->count()} paquete(s) ahora están En Tránsito.");
     }
 
+
+
+    /**
+     * Muestra los manifiestos que llegaron a la sucursal del usuario de logística.
+     */
+    public function viajesEntrantes()
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $establecimiento = $empleadoSucursal->establecimiento;
+
+        $viajes = ManifiestoViaje::query()
+            ->where('id_establecimiento_destino', $establecimiento->id_establecimiento)
+            ->where('estado_viaje', 'En Curso')
+            ->with([
+                'sucursalOrigen',
+                'sucursalDestino',
+                'repartidor.perfil',
+                'detallesViaje.encomienda',
+            ])
+            ->withCount('detallesViaje')
+            ->orderByDesc('fecha_salida')
+            ->orderByDesc('id_viaje')
+            ->paginate(8)
+            ->withQueryString();
+
+        return view('menu.logistica.viajesEntrantes', compact('viajes', 'establecimiento'));
+    }
+
+    /**
+     * Presenta los paquetes y las incidencias de un manifiesto entrante.
+     * El manifiesto debe tener como destino la sucursal del usuario autenticado.
+     */
+    public function mostrarRecepcion(int $id)
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $establecimiento = $empleadoSucursal->establecimiento;
+
+        $viaje = ManifiestoViaje::query()
+            ->where('id_viaje', $id)
+            ->where('id_establecimiento_destino', $establecimiento->id_establecimiento)
+            ->where('estado_viaje', 'En Curso')
+            ->with([
+                'sucursalOrigen',
+                'sucursalDestino',
+                'repartidor.perfil',
+                'detallesViaje.encomienda',
+                'detallesViaje.usuarioLogisticaRecepcion.perfil',
+            ])
+            ->firstOrFail();
+
+        $incidencias = IncidenciaRecepcion::query()
+            ->where('id_viaje', $viaje->id_viaje)
+            ->with('usuarioLogistica.perfil')
+            ->orderByDesc('fecha_hora')
+            ->orderByDesc('id_incidencia')
+            ->get();
+
+        return view('menu.logistica.recepcionViaje', compact(
+            'viaje',
+            'establecimiento',
+            'incidencias'
+        ));
+    }
+
+    /**
+     * Recibe un paquete individual usando su código de rastreo.
+     * La actualización del detalle y el nuevo movimiento son atómicos.
+     */
+    public function recepcionar(Request $request, int $id)
+    {
+        $datos = $request->validate([
+            'codigo_rastreo' => ['required', 'string', 'max:50'],
+            'estado_recepcion' => ['required', 'in:Recibido,Recibido con daño'],
+            'observaciones_recepcion' => [
+                'nullable',
+                'string',
+                'max:2000',
+                'required_if:estado_recepcion,Recibido con daño',
+            ],
+            'fecha_dispositivo' => ['nullable', 'date'],
+        ], [
+            'codigo_rastreo.required' => 'Ingresa el código de rastreo del paquete.',
+            'estado_recepcion.in' => 'Selecciona un estado de recepción válido.',
+            'observaciones_recepcion.required_if' => 'Describe el daño observado en el paquete.',
+        ]);
+
+        $fechaHoraRecepcion = $this->obtenerFechaHoraDespacho(
+            $datos['fecha_dispositivo'] ?? null
+        );
+
+        if (!$fechaHoraRecepcion) {
+            return back()->withErrors([
+                'recepcion' => 'No fue posible obtener una fecha y hora válida desde internet ni desde el dispositivo.',
+            ])->withInput();
+        }
+
+        $usuario = Auth::user();
+        $codigoRastreo = trim($datos['codigo_rastreo']);
+
+        DB::transaction(function () use ($id, $datos, $fechaHoraRecepcion, $usuario, $codigoRastreo) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'Tu usuario de logística no tiene una sucursal asignada.',
+                ]);
+            }
+
+            $viaje = ManifiestoViaje::where('id_viaje', $id)
+                ->where('id_establecimiento_destino', $empleadoSucursal->id_establecimiento)
+                ->where('estado_viaje', 'En Curso')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$viaje) {
+                abort(404, 'El manifiesto no existe, no está en tránsito o no pertenece a tu sucursal.');
+            }
+
+            $encomienda = Encomienda::where('codigo_rastreo', $codigoRastreo)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$encomienda) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'El código ingresado no corresponde a una encomienda registrada.',
+                ]);
+            }
+
+            if ((int) $encomienda->id_establecimiento_destino !== (int) $empleadoSucursal->id_establecimiento) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'La encomienda no tiene esta sucursal como destino.',
+                ]);
+            }
+
+            $detalle = DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                ->where('id_encomienda', $encomienda->id_encomienda)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$detalle) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'Este paquete no pertenece al manifiesto seleccionado.',
+                ]);
+            }
+
+            if (!in_array($detalle->estado_recepcion, [null, 'Pendiente'], true)) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'Este paquete ya fue recibido o ya tiene una incidencia de recepción registrada.',
+                ]);
+            }
+
+            $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $encomienda->id_encomienda)
+                ->orderByDesc('fecha_hora')
+                ->orderByDesc('id_movimiento')
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$ultimoMovimiento
+                || $ultimoMovimiento->estado_fisico !== 'En Tránsito'
+                || $ultimoMovimiento->id_establecimiento_actual !== null
+            ) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'El último movimiento del paquete no indica que esté En Tránsito. No se registró la recepción.',
+                ]);
+            }
+
+            DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                ->where('id_encomienda', $encomienda->id_encomienda)
+                ->update([
+                    'estado_recepcion' => $datos['estado_recepcion'],
+                    'fecha_recepcion' => $fechaHoraRecepcion,
+                    'id_usuario_logistica_recepcion' => $usuario->id_usuario,
+                    'observaciones_recepcion' => $datos['observaciones_recepcion'] ?? null,
+                ]);
+
+            HistorialMovimiento::create([
+                'id_encomienda' => $encomienda->id_encomienda,
+                'estado_fisico' => 'Ingresado',
+                'id_usuario_gestor' => $usuario->id_usuario,
+                'id_establecimiento_actual' => $empleadoSucursal->id_establecimiento,
+                'fecha_hora' => $fechaHoraRecepcion->copy(),
+            ]);
+
+            // El paquete dañado sí fue recibido físicamente; se registra en destino y además se conserva la incidencia.
+            if ($datos['estado_recepcion'] === 'Recibido con daño') {
+                IncidenciaRecepcion::create([
+                    'id_viaje' => $viaje->id_viaje,
+                    'id_encomienda' => $encomienda->id_encomienda,
+                    'codigo_rastreo_reportado' => $codigoRastreo,
+                    'tipo_incidencia' => 'Dañado',
+                    'observaciones' => $datos['observaciones_recepcion'],
+                    'id_usuario_logistica_reporta' => $usuario->id_usuario,
+                    'fecha_hora' => $fechaHoraRecepcion->copy(),
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('logistica.viajes.entrantes.show', $id)
+            ->with('success', "El paquete {$codigoRastreo} fue registrado correctamente en {$empleadoSucursal->establecimiento->nombre}.");
+    }
+
+    /**
+     * Registra faltantes o códigos que no coinciden con el manifiesto.
+     * Un faltante permanece En Tránsito; un código ajeno no crea movimientos ni detalles de viaje.
+     */
+    public function registrarIncidencia(Request $request, int $id)
+    {
+        $datos = $request->validate([
+            'tipo_incidencia' => ['required', 'in:Faltante,No coincide con manifiesto'],
+            'codigo_rastreo_reportado' => ['required', 'string', 'max:50'],
+            'observaciones' => ['nullable', 'string', 'max:2000'],
+            'fecha_dispositivo' => ['nullable', 'date'],
+        ]);
+
+        $fechaHoraIncidencia = $this->obtenerFechaHoraDespacho(
+            $datos['fecha_dispositivo'] ?? null
+        );
+
+        if (!$fechaHoraIncidencia) {
+            return back()->withErrors([
+                'incidencia' => 'No fue posible obtener una fecha y hora válida desde internet ni desde el dispositivo.',
+            ])->withInput();
+        }
+
+        $usuario = Auth::user();
+        $codigoRastreo = trim($datos['codigo_rastreo_reportado']);
+
+        DB::transaction(function () use ($id, $datos, $fechaHoraIncidencia, $usuario, $codigoRastreo) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo_reportado' => 'Tu usuario de logística no tiene una sucursal asignada.',
+                ]);
+            }
+
+            $viaje = ManifiestoViaje::where('id_viaje', $id)
+                ->where('id_establecimiento_destino', $empleadoSucursal->id_establecimiento)
+                ->where('estado_viaje', 'En Curso')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$viaje) {
+                abort(404, 'El manifiesto no existe, no está en tránsito o no pertenece a tu sucursal.');
+            }
+
+            $idEncomiendaIncidencia = null;
+
+            if ($datos['tipo_incidencia'] === 'Faltante') {
+                $encomienda = Encomienda::where('codigo_rastreo', $codigoRastreo)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$encomienda || (int) $encomienda->id_establecimiento_destino !== (int) $empleadoSucursal->id_establecimiento) {
+                    throw ValidationException::withMessages([
+                        'codigo_rastreo_reportado' => 'Para reportar un faltante debes indicar el código de un paquete cuyo destino sea esta sucursal.',
+                    ]);
+                }
+
+                $detalle = DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                    ->where('id_encomienda', $encomienda->id_encomienda)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$detalle) {
+                    throw ValidationException::withMessages([
+                        'codigo_rastreo_reportado' => 'El paquete que intentas reportar como faltante no pertenece a este manifiesto.',
+                    ]);
+                }
+
+                if (!in_array($detalle->estado_recepcion, [null, 'Pendiente'], true)) {
+                    throw ValidationException::withMessages([
+                        'codigo_rastreo_reportado' => 'Este paquete ya fue recibido o ya tiene una incidencia registrada.',
+                    ]);
+                }
+
+                $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $encomienda->id_encomienda)
+                    ->orderByDesc('fecha_hora')
+                    ->orderByDesc('id_movimiento')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (
+                    !$ultimoMovimiento
+                    || $ultimoMovimiento->estado_fisico !== 'En Tránsito'
+                    || $ultimoMovimiento->id_establecimiento_actual !== null
+                ) {
+                    throw ValidationException::withMessages([
+                        'codigo_rastreo_reportado' => 'El paquete no se encuentra En Tránsito; no puede reportarse como faltante en este viaje.',
+                    ]);
+                }
+
+                $idEncomiendaIncidencia = $encomienda->id_encomienda;
+
+                // El faltante no se marca como recibido: permanece en tránsito y no ingresa al inventario destino.
+                DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                    ->where('id_encomienda', $encomienda->id_encomienda)
+                    ->update([
+                        'estado_recepcion' => 'Faltante',
+                        'observaciones_recepcion' => $datos['observaciones'] ?? 'Paquete reportado como faltante.',
+                    ]);
+            } else {
+                $yaPertenece = DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                    ->whereHas('encomienda', function ($query) use ($codigoRastreo) {
+                        $query->where('codigo_rastreo', $codigoRastreo);
+                    })
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($yaPertenece) {
+                    throw ValidationException::withMessages([
+                        'codigo_rastreo_reportado' => 'Ese código sí pertenece al manifiesto. Registra su recepción o repórtalo como faltante.',
+                    ]);
+                }
+            }
+
+            $incidenciaDuplicada = IncidenciaRecepcion::where('id_viaje', $viaje->id_viaje)
+                ->where('tipo_incidencia', $datos['tipo_incidencia'])
+                ->where('codigo_rastreo_reportado', $codigoRastreo)
+                ->exists();
+
+            if ($incidenciaDuplicada) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo_reportado' => 'Esta incidencia ya fue registrada para el manifiesto.',
+                ]);
+            }
+
+            IncidenciaRecepcion::create([
+                'id_viaje' => $viaje->id_viaje,
+                'id_encomienda' => $idEncomiendaIncidencia,
+                'codigo_rastreo_reportado' => $codigoRastreo,
+                'tipo_incidencia' => $datos['tipo_incidencia'],
+                'observaciones' => $datos['observaciones'] ?? null,
+                'id_usuario_logistica_reporta' => $usuario->id_usuario,
+                'fecha_hora' => $fechaHoraIncidencia->copy(),
+            ]);
+        });
+
+        return redirect()
+            ->route('logistica.viajes.entrantes.show', $id)
+            ->with('success', 'La incidencia fue registrada correctamente.');
+    }
+
     /**
      * Mantiene la misma prioridad de hora utilizada al registrar encomiendas:
      * hora de internet para El Salvador y fecha del dispositivo como respaldo.
@@ -601,7 +955,11 @@ class LogisticaController extends Controller
                     ->from('detalle_viaje_encomiendas as detalle_viaje')
                     ->join('manifiestos_viaje as manifiesto', 'manifiesto.id_viaje', '=', 'detalle_viaje.id_viaje')
                     ->whereColumn('detalle_viaje.id_encomienda', 'encomiendas.id_encomienda')
-                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso']);
+                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso'])
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('detalle_viaje.estado_recepcion')
+                            ->orWhereNotIn('detalle_viaje.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    });
             });
     }
 }
