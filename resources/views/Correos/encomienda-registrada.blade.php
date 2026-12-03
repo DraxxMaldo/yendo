@@ -54,6 +54,31 @@
                     </td>
                 </tr>
 
+                <!-- CÓDIGO DE RASTREO -->
+                <tr>
+                    <td style="padding: 20px 28px 0;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 3px solid #282B4A; background-color: #ffffff; box-shadow: 4px 4px 0 #8DAA91;">
+                            <tr>
+                                <td bgcolor="#D8B45A" style="background-color: #D8B45A; padding: 10px 16px; border-bottom: 3px solid #282B4A;">
+                                    <h3 style="margin: 0; font-family: Arial Black, Arial, Helvetica, sans-serif; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; color: #282B4A;">
+                                        Código de rastreo
+                                    </h3>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td align="center" style="padding: 22px 16px;">
+                                    <p style="margin: 0; font-family: Arial Black, Arial, Helvetica, sans-serif; font-size: 25px; line-height: 1.3; font-weight: 900; letter-spacing: 2px; color: #282B4A;">
+                                        {{ $codigoRastreo }}
+                                    </p>
+                                    <p style="margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: #414568;">
+                                        Conserva este código para identificar tu encomienda.
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
                 <!-- INFORMACIÓN DEL REMITENTE -->
                 <tr>
                     <td style="padding: 24px 28px 0;">
