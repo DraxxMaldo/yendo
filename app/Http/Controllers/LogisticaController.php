@@ -1007,6 +1007,7 @@ class LogisticaController extends Controller
         $danados = 0;
         $faltantes = 0;
         $pendientes = 0;
+        $paquetesConciliados = 0;
         $conciliacionValida = $paquetesEnviados > 0;
 
         foreach ($detalles as $detalle) {
@@ -1049,6 +1050,8 @@ class LogisticaController extends Controller
                 ) {
                     $pendientes++;
                     $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
                 }
             } elseif ($detalle->estado_recepcion === 'Recibido con daño') {
                 $danados++;
@@ -1061,6 +1064,8 @@ class LogisticaController extends Controller
                 ) {
                     $pendientes++;
                     $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
                 }
             } elseif ($detalle->estado_recepcion === 'Faltante') {
                 $faltantes++;
@@ -1068,6 +1073,8 @@ class LogisticaController extends Controller
                 if (!$tieneIncidencia('Faltante') || !$movimientoEnTransito) {
                     $pendientes++;
                     $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
                 }
             } else {
                 $pendientes++;
@@ -1075,7 +1082,7 @@ class LogisticaController extends Controller
             }
         }
 
-        $totalConciliado = $recibidosCorrectamente + $danados + $faltantes;
+        $totalConciliado = $paquetesConciliados;
         $codigosNoCoincidentes = IncidenciaRecepcion::where('id_viaje', $viaje->id_viaje)
             ->where('tipo_incidencia', 'No coincide con manifiesto')
             ->count();
