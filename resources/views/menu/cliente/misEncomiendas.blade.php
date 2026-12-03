@@ -117,7 +117,7 @@
                     }
 
                     $fechaUltimaActualizacion = $encomienda->fecha_ultima_actualizacion
-                        ? \\Carbon\\Carbon::parse($encomienda->fecha_ultima_actualizacion)->format('d/m/Y h:i A')
+                        ? \Carbon\Carbon::parse($encomienda->fecha_ultima_actualizacion)->format('d/m/Y h:i A')
                         : 'Sin movimientos registrados';
                 @endphp
 
