@@ -141,6 +141,8 @@
                                                         <span class="badge badge-warning text-dark">Pendiente de despacho</span>
                                                     @elseif($viaje->estado_viaje === 'En Curso')
                                                         <span class="badge badge-info">En Tránsito</span>
+                                                    @elseif($viaje->estado_viaje === 'Cancelado')
+                                                        <span class="badge badge-danger">Viaje cancelado</span>
                                                     @else
                                                         <span class="badge badge-success">Viaje finalizado</span>
                                                     @endif
