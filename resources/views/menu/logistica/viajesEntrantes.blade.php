@@ -47,7 +47,11 @@
                                 <small class="text-uppercase font-weight-bold" style="opacity: .8;">Manifiesto entrante</small>
                                 <h5 class="font-weight-bold mb-0">Viaje #{{ $viaje->id_viaje }}</h5>
                             </div>
-                            <span class="badge badge-info px-3 py-2">En Curso</span>
+                            @if($viaje->estado_viaje === 'Finalizado')
+                                <span class="badge badge-success px-3 py-2">Finalizado</span>
+                            @else
+                                <span class="badge badge-info px-3 py-2">En Curso</span>
+                            @endif
                         </div>
 
                         <div class="card-body d-flex flex-column">
@@ -89,7 +93,11 @@
                                 <a href="{{ route('logistica.viajes.entrantes.show', $viaje->id_viaje) }}"
                                    class="btn btn-block text-white font-weight-bold"
                                    style="background-color: var(--midnight-indigo);">
-                                    <i class="fas fa-clipboard-check mr-2"></i> Abrir recepción de paquetes
+                                    @if($viaje->estado_viaje === 'Finalizado')
+                                        <i class="fas fa-clipboard-list mr-2"></i> Consultar conciliación
+                                    @else
+                                        <i class="fas fa-clipboard-check mr-2"></i> Abrir recepción de paquetes
+                                    @endif
                                 </a>
                             </div>
                         </div>

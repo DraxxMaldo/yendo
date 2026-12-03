@@ -10,14 +10,11 @@
     @include('layouts.toast')
 
     @php
-        $totalPaquetes = $viaje->detallesViaje->count();
-        $pendientes = $viaje->detallesViaje->filter(function ($detalle) {
-            return in_array($detalle->estado_recepcion, [null, 'Pendiente'], true);
-        })->count();
-        $recibidos = $viaje->detallesViaje->filter(function ($detalle) {
-            return in_array($detalle->estado_recepcion, ['Recibido', 'Recibido con daño'], true);
-        })->count();
-        $faltantes = $viaje->detallesViaje->where('estado_recepcion', 'Faltante')->count();
+        $totalPaquetes = $resumenConciliacion['paquetes_enviados'];
+        $recibidos = $resumenConciliacion['recibidos_correctamente'];
+        $danados = $resumenConciliacion['danados'];
+        $faltantes = $resumenConciliacion['faltantes'];
+        $pendientes = $resumenConciliacion['pendientes'];
     @endphp
 
     <div class="container-fluid py-4">
@@ -30,6 +27,9 @@
                 <p class="text-muted mb-0">
                     Llegada desde <strong>{{ optional($viaje->sucursalOrigen)->nombre ?? 'N/D' }}</strong>
                     a <strong>{{ $establecimiento->nombre }}</strong>.
+                    @if($viaje->estado_viaje === 'Finalizado')
+                        <span class="badge badge-success ml-2">Viaje finalizado</span>
+                    @endif
                 </p>
             </div>
             <a href="{{ route('logistica.viajes.entrantes') }}" class="btn btn-outline-secondary font-weight-bold rounded-pill px-4 mt-3 mt-md-0">
@@ -84,6 +84,64 @@
             </div>
         </div>
 
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header font-weight-bold" style="background-color: #f2f4f7;">
+                <i class="fas fa-balance-scale mr-2"></i> Conciliación del manifiesto
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-sm-6 col-lg mb-3">
+                        <small class="text-muted text-uppercase font-weight-bold d-block">Paquetes enviados</small>
+                        <h4 class="font-weight-bold mb-0">{{ $resumenConciliacion['paquetes_enviados'] }}</h4>
+                    </div>
+                    <div class="col-sm-6 col-lg mb-3">
+                        <small class="text-muted text-uppercase font-weight-bold d-block">Recibidos</small>
+                        <h4 class="font-weight-bold text-success mb-0">{{ $resumenConciliacion['recibidos_correctamente'] }}</h4>
+                    </div>
+                    <div class="col-sm-6 col-lg mb-3">
+                        <small class="text-muted text-uppercase font-weight-bold d-block">Dañados</small>
+                        <h4 class="font-weight-bold text-warning mb-0">{{ $resumenConciliacion['danados'] }}</h4>
+                    </div>
+                    <div class="col-sm-6 col-lg mb-3">
+                        <small class="text-muted text-uppercase font-weight-bold d-block">Faltantes</small>
+                        <h4 class="font-weight-bold text-danger mb-0">{{ $resumenConciliacion['faltantes'] }}</h4>
+                    </div>
+                    <div class="col-sm-6 col-lg mb-3">
+                        <small class="text-muted text-uppercase font-weight-bold d-block">Pendientes</small>
+                        <h4 class="font-weight-bold {{ $pendientes > 0 ? 'text-danger' : 'text-success' }} mb-0">{{ $pendientes }}</h4>
+                    </div>
+                </div>
+                <div class="border-top pt-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+                    <div>
+                        <strong>Total conciliado:</strong>
+                        <span class="font-weight-bold">{{ $resumenConciliacion['total_conciliado'] }} / {{ $resumenConciliacion['paquetes_enviados'] }}</span>
+                        <small class="text-muted d-block">
+                            Códigos que no coinciden con el manifiesto: {{ $resumenConciliacion['codigos_no_coincidentes'] }} (se registran aparte y no suman a los paquetes enviados).
+                        </small>
+                    </div>
+                    @if($viaje->estado_viaje === 'Finalizado')
+                        <span class="badge badge-success px-3 py-2 mt-2 mt-md-0">Conciliación finalizada</span>
+                    @elseif($resumenConciliacion['puede_finalizar'])
+                        <form action="{{ route('logistica.viajes.entrantes.finalizar', $viaje->id_viaje) }}"
+                              method="POST"
+                              class="mt-3 mt-md-0"
+                              onsubmit="return confirm('¿Finalizar el manifiesto #{{ $viaje->id_viaje }}? Esta acción cerrará la conciliación del viaje.');">
+                            @csrf
+                            <button type="submit" class="btn btn-success font-weight-bold px-4">
+                                <i class="fas fa-check-double mr-1"></i> Finalizar viaje
+                            </button>
+                        </form>
+                    @else
+                        <div class="text-danger small mt-3 mt-md-0">
+                            <i class="fas fa-lock mr-1"></i>
+                            {{ $resumenConciliacion['mensaje_bloqueo'] }}
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        @if($viaje->estado_viaje === 'En Curso')
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header text-white font-weight-bold" style="background-color: var(--midnight-indigo);">
                 <i class="fas fa-barcode mr-2"></i> Registrar recepción individual
@@ -170,6 +228,7 @@
                 </form>
             </div>
         </div>
+        @endif
 
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header font-weight-bold" style="background-color: #f2f4f7;">

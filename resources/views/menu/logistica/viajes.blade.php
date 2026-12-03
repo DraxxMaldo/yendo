@@ -57,6 +57,8 @@
                                     <span class="badge badge-warning text-dark px-3 py-2">Programado · Pendiente de salida</span>
                                 @elseif($viaje->estado_viaje === 'En Curso')
                                     <span class="badge badge-info px-3 py-2">En Curso · En tránsito</span>
+                                @elseif($viaje->estado_viaje === 'Cancelado')
+                                    <span class="badge badge-danger px-3 py-2">Cancelado · Paquetes liberados</span>
                                 @else
                                     <span class="badge badge-success px-3 py-2">{{ $viaje->estado_viaje }}</span>
                                 @endif
@@ -139,6 +141,8 @@
                                                         <span class="badge badge-warning text-dark">Pendiente de despacho</span>
                                                     @elseif($viaje->estado_viaje === 'En Curso')
                                                         <span class="badge badge-info">En Tránsito</span>
+                                                    @elseif($viaje->estado_viaje === 'Cancelado')
+                                                        <span class="badge badge-danger">Viaje cancelado</span>
                                                     @else
                                                         <span class="badge badge-success">Viaje finalizado</span>
                                                     @endif
@@ -156,21 +160,31 @@
                             </div>
 
                             @if($viaje->estado_viaje === 'Programado')
-                                <form action="{{ route('logistica.viajes.despachar', $viaje->id_viaje) }}"
-                                      method="POST"
-                                      onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que todos los paquetes de este manifiesto abandonaron físicamente la sucursal? Esta acción registrará los movimientos de salida.');">
-                                    @csrf
-                                    <input type="hidden" name="fecha_dispositivo" value="">
-                                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center">
-                                        <small class="text-muted mb-2 mb-md-0">
+                                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center">
+                                    <form action="{{ route('logistica.viajes.despachar', $viaje->id_viaje) }}"
+                                          method="POST"
+                                          class="mb-2 mb-lg-0"
+                                          onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que todos los paquetes de este manifiesto abandonaron físicamente la sucursal? Esta acción registrará los movimientos de salida.');">
+                                        @csrf
+                                        <input type="hidden" name="fecha_dispositivo" value="">
+                                        <small class="text-muted d-block mb-2">
                                             Al confirmar, todos los paquetes pasarán a estado <strong>En Tránsito</strong>.
                                         </small>
                                         <button type="submit" class="btn btn-success font-weight-bold px-4">
                                             <i class="fas fa-truck-moving mr-2"></i> Confirmar salida del viaje
                                         </button>
-                                    </div>
-                                </form>
-                            @else
+                                    </form>
+
+                                    <form action="{{ route('logistica.viajes.cancelar', $viaje->id_viaje) }}"
+                                          method="POST"
+                                          onsubmit="return confirm('¿Cancelar el manifiesto #{{ $viaje->id_viaje }}? Sus paquetes quedarán liberados para una nueva asignación.');">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-danger font-weight-bold px-4">
+                                            <i class="fas fa-ban mr-2"></i> Cancelar viaje
+                                        </button>
+                                    </form>
+                                </div>
+                            @elseif($viaje->estado_viaje === 'En Curso')
                                 <div class="border-top pt-3">
                                     <small class="text-muted">
                                         @if($viaje->confirmadorDespacho)
@@ -184,6 +198,10 @@
                                             </strong>
                                         @endif
                                     </small>
+                                </div>
+                            @elseif($viaje->estado_viaje === 'Cancelado')
+                                <div class="border-top pt-3 text-danger small">
+                                    <i class="fas fa-ban mr-1"></i> Este viaje fue cancelado antes de su despacho. Sus paquetes pueden asignarse nuevamente.
                                 </div>
                             @endif
                         </div>

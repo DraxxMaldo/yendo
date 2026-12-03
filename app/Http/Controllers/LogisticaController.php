@@ -531,7 +531,7 @@ class LogisticaController extends Controller
 
         $viajes = ManifiestoViaje::query()
             ->where('id_establecimiento_destino', $establecimiento->id_establecimiento)
-            ->where('estado_viaje', 'En Curso')
+            ->whereIn('estado_viaje', ['En Curso', 'Finalizado'])
             ->with([
                 'sucursalOrigen',
                 'sucursalDestino',
@@ -559,7 +559,7 @@ class LogisticaController extends Controller
         $viaje = ManifiestoViaje::query()
             ->where('id_viaje', $id)
             ->where('id_establecimiento_destino', $establecimiento->id_establecimiento)
-            ->where('estado_viaje', 'En Curso')
+            ->whereIn('estado_viaje', ['En Curso', 'Finalizado'])
             ->with([
                 'sucursalOrigen',
                 'sucursalDestino',
@@ -576,10 +576,17 @@ class LogisticaController extends Controller
             ->orderByDesc('id_incidencia')
             ->get();
 
+        $resumenConciliacion = $this->obtenerResumenConciliacion(
+            $viaje,
+            $establecimiento->id_establecimiento,
+            $viaje->detallesViaje
+        );
+
         return view('menu.logistica.recepcionViaje', compact(
             'viaje',
             'establecimiento',
-            'incidencias'
+            'incidencias',
+            'resumenConciliacion'
         ));
     }
 
@@ -866,6 +873,246 @@ class LogisticaController extends Controller
         return redirect()
             ->route('logistica.viajes.entrantes.show', $id)
             ->with('success', 'La incidencia fue registrada correctamente.');
+    }
+
+
+    /**
+     * Finaliza un viaje desde la sucursal destino cuando cada paquete está recibido
+     * o tiene una incidencia documentada que justifica su diferencia.
+     */
+    public function finalizarViaje(int $id)
+    {
+        $usuario = Auth::user();
+
+        DB::transaction(function () use ($id, $usuario) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'conciliacion' => 'Tu usuario de logística no tiene una sucursal asignada.',
+                ]);
+            }
+
+            $viaje = ManifiestoViaje::where('id_viaje', $id)
+                ->where('id_establecimiento_destino', $empleadoSucursal->id_establecimiento)
+                ->where('estado_viaje', 'En Curso')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$viaje) {
+                abort(404, 'El manifiesto no existe, no está en curso o no pertenece a tu sucursal.');
+            }
+
+            $detalles = DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+                ->orderBy('id_encomienda')
+                ->lockForUpdate()
+                ->get();
+
+            $resumen = $this->obtenerResumenConciliacion(
+                $viaje,
+                $empleadoSucursal->id_establecimiento,
+                $detalles,
+                true
+            );
+
+            if (!$resumen['puede_finalizar']) {
+                throw ValidationException::withMessages([
+                    'conciliacion' => $resumen['mensaje_bloqueo'],
+                ]);
+            }
+
+            $viaje->estado_viaje = 'Finalizado';
+            $viaje->save();
+        });
+
+        return redirect()
+            ->route('logistica.viajes.entrantes.show', $id)
+            ->with('success', "El manifiesto #{$id} fue finalizado. La conciliación quedó registrada correctamente.");
+    }
+
+    /**
+     * Cancela un manifiesto que todavía no ha sido despachado.
+     * No elimina detalles ni modifica movimientos: el estado Cancelado libera
+     * las encomiendas de las consultas de reserva e inventario existentes.
+     */
+    public function cancelarViaje(int $id)
+    {
+        $usuario = Auth::user();
+
+        $viaje = DB::transaction(function () use ($id, $usuario) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'cancelacion' => 'Tu usuario de logística no tiene una sucursal asignada.',
+                ]);
+            }
+
+            $viaje = ManifiestoViaje::where('id_viaje', $id)
+                ->where('id_establecimiento_origen', $empleadoSucursal->id_establecimiento)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$viaje) {
+                abort(404, 'El manifiesto no existe o no pertenece a tu sucursal.');
+            }
+
+            if (
+                $viaje->estado_viaje !== 'Programado'
+                || $viaje->fecha_salida !== null
+                || $viaje->id_usuario_logistica_despacho !== null
+            ) {
+                throw ValidationException::withMessages([
+                    'cancelacion' => 'Solo se pueden cancelar viajes Programados que todavía no han sido despachados.',
+                ]);
+            }
+
+            $viaje->estado_viaje = 'Cancelado';
+            $viaje->save();
+
+            return $viaje;
+        });
+
+        return redirect()
+            ->route('logistica.viajes.index')
+            ->with('success', "El manifiesto #{$viaje->id_viaje} fue cancelado. Sus paquetes quedaron liberados para una nueva asignación.");
+    }
+
+    /**
+     * Calcula los totales de conciliación y verifica evidencias por paquete.
+     * Los códigos que no coinciden con el manifiesto se cuentan aparte, porque
+     * no forman parte de los paquetes enviados en ese manifiesto.
+     */
+    private function obtenerResumenConciliacion(
+        ManifiestoViaje $viaje,
+        int $idEstablecimientoDestino,
+        $detalles = null,
+        bool $bloquearMovimientos = false
+    ): array {
+        $detalles = $detalles ?: DetalleViajeEncomienda::where('id_viaje', $viaje->id_viaje)
+            ->orderBy('id_encomienda')
+            ->get();
+
+        $incidenciasPorEncomienda = IncidenciaRecepcion::where('id_viaje', $viaje->id_viaje)
+            ->whereNotNull('id_encomienda')
+            ->get()
+            ->groupBy('id_encomienda');
+
+        $paquetesEnviados = $detalles->count();
+        $recibidosCorrectamente = 0;
+        $danados = 0;
+        $faltantes = 0;
+        $pendientes = 0;
+        $paquetesConciliados = 0;
+        $conciliacionValida = $paquetesEnviados > 0;
+
+        foreach ($detalles as $detalle) {
+            $incidenciasPaquete = $incidenciasPorEncomienda->get(
+                $detalle->id_encomienda,
+                collect()
+            );
+
+            $tieneIncidencia = function (string $tipo) use ($incidenciasPaquete): bool {
+                return $incidenciasPaquete->contains(function ($incidencia) use ($tipo) {
+                    return $incidencia->tipo_incidencia === $tipo;
+                });
+            };
+
+            $consultaMovimiento = HistorialMovimiento::where('id_encomienda', $detalle->id_encomienda)
+                ->orderByDesc('fecha_hora')
+                ->orderByDesc('id_movimiento');
+
+            if ($bloquearMovimientos) {
+                $consultaMovimiento->lockForUpdate();
+            }
+
+            $ultimoMovimiento = $consultaMovimiento->first();
+
+            $movimientoEnDestino = $ultimoMovimiento
+                && $ultimoMovimiento->estado_fisico === 'Ingresado'
+                && (int) $ultimoMovimiento->id_establecimiento_actual === $idEstablecimientoDestino;
+
+            $movimientoEnTransito = $ultimoMovimiento
+                && $ultimoMovimiento->estado_fisico === 'En Tránsito'
+                && $ultimoMovimiento->id_establecimiento_actual === null;
+
+            if ($detalle->estado_recepcion === 'Recibido') {
+                $recibidosCorrectamente++;
+
+                if (
+                    !$detalle->fecha_recepcion
+                    || !$detalle->id_usuario_logistica_recepcion
+                    || !$movimientoEnDestino
+                ) {
+                    $pendientes++;
+                    $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
+                }
+            } elseif ($detalle->estado_recepcion === 'Recibido con daño') {
+                $danados++;
+
+                if (
+                    !$detalle->fecha_recepcion
+                    || !$detalle->id_usuario_logistica_recepcion
+                    || !$movimientoEnDestino
+                    || !$tieneIncidencia('Dañado')
+                ) {
+                    $pendientes++;
+                    $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
+                }
+            } elseif ($detalle->estado_recepcion === 'Faltante') {
+                $faltantes++;
+
+                if (!$tieneIncidencia('Faltante') || !$movimientoEnTransito) {
+                    $pendientes++;
+                    $conciliacionValida = false;
+                } else {
+                    $paquetesConciliados++;
+                }
+            } else {
+                $pendientes++;
+                $conciliacionValida = false;
+            }
+        }
+
+        $totalConciliado = $paquetesConciliados;
+        $codigosNoCoincidentes = IncidenciaRecepcion::where('id_viaje', $viaje->id_viaje)
+            ->where('tipo_incidencia', 'No coincide con manifiesto')
+            ->count();
+
+        $puedeFinalizar = $paquetesEnviados > 0
+            && $pendientes === 0
+            && $totalConciliado === $paquetesEnviados
+            && $conciliacionValida;
+
+        if ($paquetesEnviados === 0) {
+            $mensajeBloqueo = 'No se puede finalizar un manifiesto sin paquetes.';
+        } elseif ($pendientes > 0) {
+            $mensajeBloqueo = "Hay {$pendientes} paquete(s) pendientes de recepción o con registros de conciliación incompletos.";
+        } elseif (!$conciliacionValida) {
+            $mensajeBloqueo = 'Hay paquetes cuya recepción o incidencia no tiene todos los registros requeridos. Revisa el historial antes de finalizar.';
+        } else {
+            $mensajeBloqueo = '';
+        }
+
+        return [
+            'paquetes_enviados' => $paquetesEnviados,
+            'recibidos_correctamente' => $recibidosCorrectamente,
+            'danados' => $danados,
+            'faltantes' => $faltantes,
+            'total_conciliado' => $totalConciliado,
+            'pendientes' => $pendientes,
+            'codigos_no_coincidentes' => $codigosNoCoincidentes,
+            'puede_finalizar' => $puedeFinalizar,
+            'mensaje_bloqueo' => $mensajeBloqueo,
+        ];
     }
 
     /**
