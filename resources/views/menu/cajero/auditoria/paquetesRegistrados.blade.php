@@ -270,9 +270,15 @@
                                                                 {{ optional($movimiento->gestor)->correo_electronico ?? 'N/D' }}
                                                             @endif
                                                         </small>
+                                                        @php
+                                                            $establecimientoMovimiento = $movimiento->establecimiento
+                                                                ?: ($movimiento->estado_fisico === 'En Tránsito'
+                                                                    ? optional(optional($movimiento->gestor)->empleadoSucursal)->establecimiento
+                                                                    : null);
+                                                        @endphp
                                                         <small class="d-block">
                                                             <strong>Establecimiento:</strong>
-                                                            {{ optional($movimiento->establecimiento)->nombre ?? 'Sin establecimiento asociado' }}
+                                                            {{ optional($establecimientoMovimiento)->nombre ?? 'N/D' }}
                                                         </small>
                                                     </div>
                                                 @empty
