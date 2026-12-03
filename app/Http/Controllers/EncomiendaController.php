@@ -248,7 +248,7 @@ class EncomiendaController extends Controller
                 ->first();
 
             if (!$remitente) {
-                throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                throw \Illuminate\Validation\ValidationException::withMessages([
                     'id_usuario_remitente' => 'El remitente seleccionado ya no es un cliente activo válido. Selecciona otro cliente e inténtalo nuevamente.',
                 ]);
             }
