@@ -95,7 +95,7 @@
                 </p>
                 <form action="{{ route('logistica.viajes.entrantes.recepcionar', $viaje->id_viaje) }}"
                       method="POST"
-                      onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Registrar la recepción de este paquete en {{ addslashes($establecimiento->nombre) }}?');">
+                      onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Registrar la recepción de este paquete en la sucursal destino?');">
                     @csrf
                     <input type="hidden" name="fecha_dispositivo" value="">
                     <div class="form-row align-items-end">
