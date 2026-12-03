@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\Encomienda;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
+use App\Models\Encomienda;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ClienteEncomiendaController extends Controller
 {
