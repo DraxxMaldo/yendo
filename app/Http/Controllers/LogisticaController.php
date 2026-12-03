@@ -1010,9 +1010,6 @@ class LogisticaController extends Controller
         $conciliacionValida = $paquetesEnviados > 0;
 
         foreach ($detalles as $detalle) {
-            $codigo = optional($detalle->encomienda)->codigo_rastreo
-                ?? ('Encomienda #' . $detalle->id_encomienda);
-
             $incidenciasPaquete = $incidenciasPorEncomienda->get(
                 $detalle->id_encomienda,
                 collect()
@@ -1050,6 +1047,7 @@ class LogisticaController extends Controller
                     || !$detalle->id_usuario_logistica_recepcion
                     || !$movimientoEnDestino
                 ) {
+                    $pendientes++;
                     $conciliacionValida = false;
                 }
             } elseif ($detalle->estado_recepcion === 'Recibido con daño') {
@@ -1061,12 +1059,14 @@ class LogisticaController extends Controller
                     || !$movimientoEnDestino
                     || !$tieneIncidencia('Dañado')
                 ) {
+                    $pendientes++;
                     $conciliacionValida = false;
                 }
             } elseif ($detalle->estado_recepcion === 'Faltante') {
                 $faltantes++;
 
                 if (!$tieneIncidencia('Faltante') || !$movimientoEnTransito) {
+                    $pendientes++;
                     $conciliacionValida = false;
                 }
             } else {
@@ -1085,12 +1085,12 @@ class LogisticaController extends Controller
             && $totalConciliado === $paquetesEnviados
             && $conciliacionValida;
 
-        if ($pendientes > 0) {
-            $mensajeBloqueo = "Todavía hay {$pendientes} paquete(s) pendientes de recepción o resolución.";
+        if ($paquetesEnviados === 0) {
+            $mensajeBloqueo = 'No se puede finalizar un manifiesto sin paquetes.';
+        } elseif ($pendientes > 0) {
+            $mensajeBloqueo = "Hay {$pendientes} paquete(s) pendientes de recepción o con registros de conciliación incompletos.";
         } elseif (!$conciliacionValida) {
             $mensajeBloqueo = 'Hay paquetes cuya recepción o incidencia no tiene todos los registros requeridos. Revisa el historial antes de finalizar.';
-        } elseif ($paquetesEnviados === 0) {
-            $mensajeBloqueo = 'No se puede finalizar un manifiesto sin paquetes.';
         } else {
             $mensajeBloqueo = '';
         }
