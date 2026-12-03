@@ -16,6 +16,7 @@ class RepartidorController extends Controller
 
         $viajes = ManifiestoViaje::query()
             ->where('id_usuario_repartidor', $usuario->id_usuario)
+            ->where('estado_viaje', '<>', 'Cancelado')
             ->with([
                 'sucursalOrigen',
                 'sucursalDestino',
