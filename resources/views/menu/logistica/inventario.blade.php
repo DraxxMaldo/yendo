@@ -22,6 +22,10 @@
                 </p>
             </div>
             <div class="d-flex flex-column flex-sm-row mt-3 mt-md-0">
+                <a href="{{ route('logistica.viajes.entrantes') }}"
+                   class="btn btn-outline-secondary fw-bold rounded-pill px-4 py-2 mr-sm-2 mb-2 mb-sm-0">
+                    <i class="fas fa-truck-loading mr-2"></i> Viajes entrantes
+                </a>
                 <a href="{{ route('logistica.viajes.index') }}"
                    class="btn btn-outline-primary fw-bold rounded-pill px-4 py-2 mr-sm-2 mb-2 mb-sm-0">
                     <i class="fas fa-clipboard-list mr-2"></i> Ver viajes

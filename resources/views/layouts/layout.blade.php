@@ -266,10 +266,22 @@
                     @if(Auth::check() && Auth::user()->id_rol == 5)
                         <li class="nav-item" id="sidebar-item-inventario-logistica">
                             <a href="{{ route('logistica.inventario') }}" id="sidebar-link-inventario-logistica" title="Inventario de Paquetes"
-                               class="nav-link {{ request()->routeIs('logistica.*') ? 'active' : '' }}"
-                               aria-current="{{ request()->routeIs('logistica.*') ? 'page' : 'false' }}">
+                               class="nav-link {{ request()->routeIs('logistica.inventario') || request()->routeIs('logistica.viajes.index', 'logistica.viajes.create') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('logistica.inventario') || request()->routeIs('logistica.viajes.index', 'logistica.viajes.create') ? 'page' : 'false' }}">
                                 <i class="nav-icon fas fa-warehouse" id="sidebar-icon-inventario-logistica" aria-hidden="true"></i>
                                 <p id="sidebar-label-inventario-logistica">Inventario de Paquetes</p>
+                            </a>
+                        </li>
+                    @endif
+
+                    {{-- Menú de viajes entrantes (Visible para rol Logística) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 5)
+                        <li class="nav-item" id="sidebar-item-viajes-entrantes">
+                            <a href="{{ route('logistica.viajes.entrantes') }}" id="sidebar-link-viajes-entrantes" title="Viajes entrantes"
+                               class="nav-link {{ request()->routeIs('logistica.viajes.entrantes*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('logistica.viajes.entrantes*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-truck-loading" id="sidebar-icon-viajes-entrantes" aria-hidden="true"></i>
+                                <p id="sidebar-label-viajes-entrantes">Viajes entrantes</p>
                             </a>
                         </li>
                     @endif
