@@ -18,6 +18,7 @@ use App\Http\Controllers\CatalogoPrecioController;
 use App\Http\Controllers\AuditoriaCajaController;
 use App\Http\Controllers\LogisticaController;
 use App\Http\Controllers\RepartidorController;
+use App\Http\Controllers\ClienteEncomiendaController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -170,4 +171,12 @@ Route::middleware(['auth', "rol:Logistica"])->group(function () {
 // ==========================================
 Route::middleware(['auth', "rol:Repartidor"])->group(function () {
     Route::get('/repartidor/viajes', [RepartidorController::class, 'index'])->name('repartidor.viajes');
+});
+
+// ==========================================
+// 9. RUTAS PARA CLIENTES (ROL BÁSICO)
+// ==========================================
+Route::middleware(['auth', "rol:{$roles[2]}"])->group(function () {
+    Route::get('/cliente/mis-encomiendas', [ClienteEncomiendaController::class, 'index'])
+        ->name('cliente.encomiendas.index');
 });
