@@ -88,7 +88,7 @@
                         ) {
                             $estadoEtiqueta = 'En sucursal de origen';
                             $claseEstado = 'badge-primary';
-                            $ubicacionActual = 'Actualmente en ' . $nombreSucursalActual . '.';
+                            $ubicacionActual = 'Actualmente en ' . $encomienda->nombre_sucursal_actual . '.';
                         } elseif (
                             $idSucursalActual !== null
                             && $encomienda->id_establecimiento_destino !== null
@@ -96,7 +96,7 @@
                         ) {
                             $estadoEtiqueta = 'Recibido en destino';
                             $claseEstado = 'badge-success';
-                            $ubicacionActual = 'Tu paquete fue recibido en ' . $nombreSucursalActual . '.';
+                            $ubicacionActual = 'Tu paquete fue recibido en ' . $encomienda->nombre_sucursal_actual . '.';
                         } elseif ($encomienda->nombre_sucursal_actual) {
                             $estadoEtiqueta = 'En sucursal';
                             $claseEstado = 'badge-info';
