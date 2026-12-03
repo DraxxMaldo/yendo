@@ -157,9 +157,11 @@ Route::middleware(['auth', "rol:Logistica"])->group(function () {
     Route::get('/logistica/viajes/crear', [LogisticaController::class, 'create'])->name('logistica.viajes.create');
     Route::post('/logistica/viajes', [LogisticaController::class, 'store'])->name('logistica.viajes.store');
     Route::post('/logistica/viajes/{id}/despachar', [LogisticaController::class, 'despachar'])->name('logistica.viajes.despachar');
+    Route::post('/logistica/viajes/{id}/cancelar', [LogisticaController::class, 'cancelarViaje'])->name('logistica.viajes.cancelar');
     Route::get('/logistica/viajes-entrantes', [LogisticaController::class, 'viajesEntrantes'])->name('logistica.viajes.entrantes');
     Route::get('/logistica/viajes-entrantes/{id}', [LogisticaController::class, 'mostrarRecepcion'])->name('logistica.viajes.entrantes.show');
     Route::post('/logistica/viajes-entrantes/{id}/recepcionar', [LogisticaController::class, 'recepcionar'])->name('logistica.viajes.entrantes.recepcionar');
+    Route::post('/logistica/viajes-entrantes/{id}/finalizar', [LogisticaController::class, 'finalizarViaje'])->name('logistica.viajes.entrantes.finalizar');
     Route::post('/logistica/viajes-entrantes/{id}/incidencias', [LogisticaController::class, 'registrarIncidencia'])->name('logistica.viajes.entrantes.incidencias');
 });
 
