@@ -52,7 +52,13 @@ class EncomiendaController extends Controller
             $establecimientos = Establecimiento::where('id_usuario', $idAfiliadoDueño)->get();
         }
         $tiposEnvio = TipoEnvio::all();
-        $remitentes = UsuarioCredencial::all();
+        // Solo permitir como remitentes a clientes Básicos activos con perfil registrado.
+        $remitentes = UsuarioCredencial::where('id_rol', 3)
+            ->where('estado_cuenta', true)
+            ->whereHas('perfil')
+            ->with('perfil')
+            ->orderBy('correo_electronico')
+            ->get();
 
         $codigoSugerido = self::generarCodigoUnico();
 
@@ -94,6 +100,15 @@ class EncomiendaController extends Controller
 
             // Validar que cada tarifa exista, pertenezca al afiliado del cajero y siga activa.
             $request->validate([
+                'id_usuario_remitente' => [
+                    'required',
+                    'integer',
+                    Rule::exists('usuarios_credenciales', 'id_usuario')->where(function ($query) {
+                        $query->where('id_rol', 3)
+                            ->where('estado_cuenta', true)
+                            ->whereIn('id_usuario', DB::table('perfiles_personas')->select('id_usuario'));
+                    }),
+                ],
                 'id_precios'   => ['required', 'array', 'min:1'],
                 'id_precios.*' => [
                     'required',
@@ -114,6 +129,8 @@ class EncomiendaController extends Controller
                 'es_pago_contraentrega'    => ['required', 'boolean'],
                 'fecha_dispositivo'        => ['nullable', 'date'],
             ], [
+                'id_usuario_remitente.required' => 'Debes seleccionar un cliente como remitente.',
+                'id_usuario_remitente.exists' => 'El remitente seleccionado no es un cliente activo válido o no tiene un perfil registrado. Selecciona otro cliente.',
                 'id_precios.*.exists' => 'Una o más tarifas no pertenecen a tu empresa o se encuentran inactivas. Actualiza el formulario e inténtalo nuevamente.',
                 'id_establecimiento_destino.exists' => 'El establecimiento de destino seleccionado no pertenece a tu empresa.',
             ]);
@@ -220,9 +237,21 @@ class EncomiendaController extends Controller
 
             $datosValidados = Encomienda::rules($request->all());
 
-            // Recuperar únicamente los datos del remitente seleccionado en el formulario.
-            $remitente = UsuarioCredencial::with('perfil')
-                ->findOrFail($datosValidados['id_usuario_remitente']);
+            // Revalidar y bloquear el remitente dentro de la transacción para evitar
+            // registrar encomiendas a cuentas desactivadas o modificadas durante el proceso.
+            $remitente = UsuarioCredencial::where('id_usuario', $datosValidados['id_usuario_remitente'])
+                ->where('id_rol', 3)
+                ->where('estado_cuenta', true)
+                ->whereHas('perfil')
+                ->with('perfil')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$remitente) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'id_usuario_remitente' => 'El remitente seleccionado ya no es un cliente activo válido. Selecciona otro cliente e inténtalo nuevamente.',
+                ]);
+            }
 
             $perfilRemitente = $remitente->perfil;
             $nombreRemitente = trim(
@@ -276,7 +305,8 @@ class EncomiendaController extends Controller
                     $nombreRemitente,
                     $correoRemitente,
                     $nombreSucursalOrigen,
-                    $fechaHoraRegistro->copy()->setTimezone('America/El_Salvador')
+                    $fechaHoraRegistro->copy()->setTimezone('America/El_Salvador'),
+                    $encomienda->codigo_rastreo
                 ));
             } catch (\Throwable $errorCorreo) {
                 report($errorCorreo);

@@ -15,17 +15,20 @@ class EncomiendaRegistradaMail extends Mailable
     public $correoRemitente;
     public $nombreSucursalOrigen;
     public $fechaHoraRegistro;
+    public $codigoRastreo;
 
     public function __construct(
         string $nombreRemitente,
         string $correoRemitente,
         string $nombreSucursalOrigen,
-        Carbon $fechaHoraRegistro
+        Carbon $fechaHoraRegistro,
+        string $codigoRastreo
     ) {
         $this->nombreRemitente = $nombreRemitente;
         $this->correoRemitente = $correoRemitente;
         $this->nombreSucursalOrigen = $nombreSucursalOrigen;
         $this->fechaHoraRegistro = $fechaHoraRegistro;
+        $this->codigoRastreo = $codigoRastreo;
     }
 
     public function build()
