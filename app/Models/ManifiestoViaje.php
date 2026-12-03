@@ -59,7 +59,7 @@ class ManifiestoViaje extends Model
                 'required',
                 'string',
                 'max:50',
-                Rule::in(['Programado', 'En Curso', 'Finalizado'])
+                Rule::in(['Programado', 'En Curso', 'Finalizado', 'Cancelado'])
             ],
         ];
     }
