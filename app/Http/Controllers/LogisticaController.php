@@ -717,7 +717,7 @@ class LogisticaController extends Controller
 
         return redirect()
             ->route('logistica.viajes.entrantes.show', $id)
-            ->with('success', "El paquete {$codigoRastreo} fue registrado correctamente en {$empleadoSucursal->establecimiento->nombre}.");
+            ->with('success', "El paquete {$codigoRastreo} fue registrado correctamente como {$datos['estado_recepcion']}.");
     }
 
     /**
