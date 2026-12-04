@@ -175,6 +175,19 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
         ->name('remuneraciones.enviar_codigo');
     Route::post('/remuneraciones/verificar-codigo', [RemuneracionRemitenteController::class, 'verificarCodigo'])
         ->name('remuneraciones.verificar_codigo');
+    Route::post('/remuneraciones/confirmar', [RemuneracionRemitenteController::class, 'confirmar'])
+        ->name('remuneraciones.confirmar');
+    Route::get('/remuneraciones/historial', [RemuneracionRemitenteController::class, 'historial'])
+        ->name('remuneraciones.historial');
+    Route::get('/remuneraciones/historial/{id}/detalle', [RemuneracionRemitenteController::class, 'detalleHistorial'])
+        ->whereNumber('id')
+        ->name('remuneraciones.historial.detalle');
+    Route::get('/remuneraciones/{id}/pdf', [RemuneracionRemitenteController::class, 'descargarPdf'])
+        ->whereNumber('id')
+        ->name('remuneraciones.pdf');
+    Route::post('/remuneraciones/{id}/reenviar-correo', [RemuneracionRemitenteController::class, 'reenviarCorreo'])
+        ->whereNumber('id')
+        ->name('remuneraciones.reenviar_correo');
 });
 
 // ==========================================
