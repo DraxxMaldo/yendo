@@ -88,6 +88,8 @@ Route::middleware(['auth', "rol:{$roles[0]}"])->group(function () {
         Route::get('/remuneraciones', [DashboardAdminController::class, 'exportarRemuneraciones'])->name('remuneraciones');
         Route::get('/viajes', [DashboardAdminController::class, 'exportarViajes'])->name('viajes');
         Route::get('/sucursales', [DashboardAdminController::class, 'exportarSucursales'])->name('sucursales');
+        Route::get('/detalle-viajes', [DashboardAdminController::class, 'exportarDetalleViajes'])->name('detalle_viajes');
+        Route::get('/usuarios', [DashboardAdminController::class, 'exportarUsuarios'])->name('usuarios');
     });
 
     // --- Módulo de Usuarios ---
