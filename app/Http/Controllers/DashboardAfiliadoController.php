@@ -106,6 +106,7 @@ class DashboardAfiliadoController extends Controller
         $consulta = DB::table('incidencias_recepcion')
             ->join('manifiestos_viaje', 'manifiestos_viaje.id_viaje', '=', 'incidencias_recepcion.id_viaje')
             ->leftJoin('encomiendas', 'encomiendas.id_encomienda', '=', 'incidencias_recepcion.id_encomienda')
+            ->leftJoin('usuarios_credenciales as remitente', 'remitente.id_usuario', '=', 'encomiendas.id_usuario_remitente')
             ->leftJoin('establecimientos as origen', 'origen.id_establecimiento', '=', 'manifiestos_viaje.id_establecimiento_origen')
             ->leftJoin('establecimientos as destino', 'destino.id_establecimiento', '=', 'manifiestos_viaje.id_establecimiento_destino')
             ->leftJoin('usuarios_credenciales as reporta', 'reporta.id_usuario', '=', 'incidencias_recepcion.id_usuario_logistica_reporta')
@@ -134,7 +135,8 @@ class DashboardAfiliadoController extends Controller
             $buscar = $filtros['buscar'];
             $consulta->where(function ($query) use ($buscar) {
                 $query->where('incidencias_recepcion.codigo_rastreo_reportado', 'like', "%{$buscar}%")
-                    ->orWhere('encomiendas.codigo_rastreo', 'like', "%{$buscar}%");
+                    ->orWhere('encomiendas.codigo_rastreo', 'like', "%{$buscar}%")
+                    ->orWhere('remitente.correo_electronico', 'like', "%{$buscar}%");
             });
         }
 
