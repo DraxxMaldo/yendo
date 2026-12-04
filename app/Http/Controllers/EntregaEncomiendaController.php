@@ -304,6 +304,7 @@ class EntregaEncomiendaController extends Controller
                 'tarifa_destinatario' => $tarifaDestinatario,
                 'valor_contraentrega' => $valorContraentrega,
                 'remuneracion_remitente' => $remuneracionRemitente,
+                'estado_remuneracion' => 'Pendiente',
                 'comision_sucursal' => $tarifaDestinatario,
                 'id_establecimiento' => $empleadoSucursal->id_establecimiento,
             ]);
