@@ -129,6 +129,7 @@ Route::middleware(['auth', "rol:{$roles[1]}"])->group(function () {
         Route::get('/movimientos', [DashboardAfiliadoController::class, 'exportarMovimientos'])->name('movimientos');
         Route::get('/incidencias', [DashboardAfiliadoController::class, 'exportarIncidencias'])->name('incidencias');
         Route::get('/viajes', [DashboardAfiliadoController::class, 'exportarViajes'])->name('viajes');
+        Route::get('/establecimientos', [DashboardAfiliadoController::class, 'exportarEstablecimientos'])->name('establecimientos');
     });
 
     Route::middleware(['auth'])->group(function () {
