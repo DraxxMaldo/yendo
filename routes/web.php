@@ -152,6 +152,9 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::post('/entregas/{id}/confirmar', [EntregaEncomiendaController::class, 'confirmar'])
         ->whereNumber('id')
         ->name('entregas.confirmar');
+    Route::post('/entregas/{id}/iniciar-devolucion', [EntregaEncomiendaController::class, 'iniciarDevolucion'])
+        ->whereNumber('id')
+        ->name('entregas.devolucion.iniciar');
 });
 
 // ==========================================
