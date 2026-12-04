@@ -29,19 +29,25 @@
         @php
             $usuarioActual = Auth::user();
             $nombreEmpresaUsuario = null;
+            $nombreEstablecimientoUsuario = null;
 
             if ($usuarioActual) {
                 if ((int) $usuarioActual->id_rol === 2) {
                     // El afiliado obtiene el nombre comercial de su propio perfil.
                     $nombreEmpresaUsuario = $usuarioActual->perfil?->nombre_negocio;
                 } else {
-                    // El personal obtiene la empresa desde el establecimiento que tiene asignado.
+                    // El personal obtiene la empresa y el establecimiento desde su asignación.
                     $nombreEmpresaUsuario = $usuarioActual->empleadoSucursal?->establecimiento?->creador?->perfil?->nombre_negocio;
+                    $nombreEstablecimientoUsuario = $usuarioActual->empleadoSucursal?->establecimiento?->nombre;
                 }
             }
 
             $nombreEmpresaUsuario = is_string($nombreEmpresaUsuario)
                 ? trim($nombreEmpresaUsuario)
+                : null;
+
+            $nombreEstablecimientoUsuario = is_string($nombreEstablecimientoUsuario)
+                ? trim($nombreEstablecimientoUsuario)
                 : null;
         @endphp
 
@@ -67,6 +73,24 @@
                         <span class="topbar-company-text">
                             <small>Empresa</small>
                             <strong>{{ $nombreEmpresaUsuario }}</strong>
+                        </span>
+                    </div>
+                </li>
+            </ul>
+        @endif
+
+        {{-- Establecimiento asignado al personal de la empresa --}}
+        @if($nombreEstablecimientoUsuario)
+            <ul class="navbar-nav" id="topbar-establishment-nav">
+                <li class="nav-item" id="topbar-establishment-item">
+                    <div class="topbar-establishment-card" role="status"
+                         title="Establecimiento asignado: {{ $nombreEstablecimientoUsuario }}">
+                        <span class="topbar-establishment-icon" aria-hidden="true">
+                            <i class="fas fa-store"></i>
+                        </span>
+                        <span class="topbar-establishment-text">
+                            <small>Establecimiento</small>
+                            <strong>{{ $nombreEstablecimientoUsuario }}</strong>
                         </span>
                     </div>
                 </li>
