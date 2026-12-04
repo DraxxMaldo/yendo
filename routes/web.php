@@ -21,6 +21,7 @@ use App\Http\Controllers\RepartidorController;
 use App\Http\Controllers\ClienteEncomiendaController;
 use App\Http\Controllers\EntregaEncomiendaController;
 use App\Http\Controllers\DevolucionRemitenteController;
+use App\Http\Controllers\RemuneracionRemitenteController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -163,6 +164,12 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::post('/devoluciones-remitente/{id}/confirmar', [DevolucionRemitenteController::class, 'confirmar'])
         ->whereNumber('id')
         ->name('devoluciones.remitente.confirmar');
+
+    // Consulta y selección de encomiendas pendientes de remuneración.
+    Route::get('/remuneraciones', [RemuneracionRemitenteController::class, 'index'])->name('remuneraciones.index');
+    Route::get('/remuneraciones/buscar', [RemuneracionRemitenteController::class, 'buscar'])->name('remuneraciones.buscar');
+    Route::post('/remuneraciones/validar-seleccion', [RemuneracionRemitenteController::class, 'validarSeleccion'])
+        ->name('remuneraciones.validar_seleccion');
 });
 
 // ==========================================
