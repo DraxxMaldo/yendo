@@ -298,6 +298,18 @@
                     @endif
 
 
+                    {{-- Menú Remuneraciones (Visible para cajeros) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 4)
+                        <li class="nav-item" id="sidebar-item-remuneraciones">
+                            <a href="{{ route('remuneraciones.index') }}" id="sidebar-link-remuneraciones" title="Remuneraciones"
+                               class="nav-link {{ request()->routeIs('remuneraciones.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('remuneraciones.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-hand-holding-usd" id="sidebar-icon-remuneraciones" aria-hidden="true"></i>
+                                <p id="sidebar-label-remuneraciones">Remuneraciones</p>
+                            </a>
+                        </li>
+                    @endif
+
                     {{-- Menú Inventario de Paquetes (Visible para rol Logística) --}}
                     @if(Auth::check() && Auth::user()->id_rol == 5)
                         <li class="nav-item" id="sidebar-item-inventario-logistica">
