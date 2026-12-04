@@ -115,7 +115,7 @@ class DevolucionRemitenteController extends Controller
         }
 
         $clave = $this->claveVerificacion($encomienda, (int) Auth::id());
-        $limiteEnvios = 'devolucion-remitente:envios:' . $clave . ':' . request()->ip();
+        $limiteEnvios = 'devolucion-remitente:envios:' . $clave;
 
         if (RateLimiter::tooManyAttempts($limiteEnvios, 3)) {
             return back()->withErrors([
@@ -149,7 +149,7 @@ class DevolucionRemitenteController extends Controller
             ]);
         }
 
-        RateLimiter::clear('devolucion-remitente:intentos:' . $clave . ':' . request()->ip());
+        RateLimiter::clear('devolucion-remitente:intentos:' . $clave);
 
         return redirect()
             ->route('devoluciones.remitente.index', ['buscar' => $encomienda->codigo_rastreo])
@@ -183,7 +183,7 @@ class DevolucionRemitenteController extends Controller
         }
 
         $clave = $this->claveVerificacion($encomienda, (int) Auth::id());
-        $limiteIntentos = 'devolucion-remitente:intentos:' . $clave . ':' . request()->ip();
+        $limiteIntentos = 'devolucion-remitente:intentos:' . $clave;
 
         if (RateLimiter::tooManyAttempts($limiteIntentos, 5)) {
             return back()->withErrors([
