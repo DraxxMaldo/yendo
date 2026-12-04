@@ -301,6 +301,12 @@ class LogisticaController extends Controller
             foreach ($idsPaquetes as $idEncomienda) {
                 $encomienda = $encomiendas->get($idEncomienda);
 
+                if ($encomienda->fecha_devolucion_iniciada !== null) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} tiene una devolución iniciada y solo puede trasladarse mediante un manifiesto de devolución.",
+                    ]);
+                }
+
                 if ($encomienda->fecha_entrega_destinatario !== null) {
                     throw ValidationException::withMessages([
                         'paquetes' => "La encomienda {$encomienda->codigo_rastreo} ya fue entregada al destinatario.",
