@@ -19,6 +19,7 @@ use App\Http\Controllers\AuditoriaCajaController;
 use App\Http\Controllers\LogisticaController;
 use App\Http\Controllers\RepartidorController;
 use App\Http\Controllers\ClienteEncomiendaController;
+use App\Http\Controllers\EntregaEncomiendaController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -147,6 +148,10 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::get('/encomiendas/registrar', [EncomiendaController::class, 'create'])->name('encomiendas.create');
     Route::post('/encomiendas/registrar', [EncomiendaController::class, 'store'])->name('encomiendas.store');
     Route::get('/auditoria/paquetes', [AuditoriaCajaController::class, 'index'])->name('auditoria.paquetes');
+    Route::get('/entregas', [EntregaEncomiendaController::class, 'index'])->name('entregas.index');
+    Route::post('/entregas/{id}/confirmar', [EntregaEncomiendaController::class, 'confirmar'])
+        ->whereNumber('id')
+        ->name('entregas.confirmar');
 });
 
 // ==========================================

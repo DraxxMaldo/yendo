@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\DetalleViajeEncomienda;
+use App\Models\EmpleadoSucursal;
+use App\Models\Encomienda;
+use App\Models\HistorialMovimiento;
+use App\Models\TransaccionPaquete;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
+
+class EntregaEncomiendaController extends Controller
+{
+    /**
+     * Muestra únicamente las encomiendas pendientes de retiro en la sucursal
+     * asignada al cajero autenticado.
+     */
+    public function index(Request $request)
+    {
+        $datos = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $empleadoSucursal = EmpleadoSucursal::with('establecimiento')
+            ->where('id_usuario', Auth::id())
+            ->first();
+
+        if (!$empleadoSucursal || !$empleadoSucursal->establecimiento) {
+            abort(403, 'Tu usuario de caja no tiene una sucursal asignada. Contacta al administrador.');
+        }
+
+        $establecimiento = $empleadoSucursal->establecimiento;
+        $buscar = trim($datos['buscar'] ?? '');
+
+        // La encomienda debe tener como último movimiento una recepción física
+        // en la misma sucursal que tiene asignada el cajero.
+        $encomiendas = Encomienda::query()
+            ->join('historial_movimientos as movimiento_actual', function ($join) {
+                $join->on('movimiento_actual.id_encomienda', '=', 'encomiendas.id_encomienda')
+                    ->whereRaw("
+                        movimiento_actual.id_movimiento = (
+                            SELECT movimiento_ultimo.id_movimiento
+                            FROM historial_movimientos AS movimiento_ultimo
+                            WHERE movimiento_ultimo.id_encomienda = encomiendas.id_encomienda
+                            ORDER BY movimiento_ultimo.fecha_hora DESC,
+                                     movimiento_ultimo.id_movimiento DESC
+                            LIMIT 1
+                        )
+                    ");
+            })
+            ->select([
+                'encomiendas.*',
+                'movimiento_actual.fecha_hora as fecha_recepcion_destino',
+            ])
+            ->with([
+                'remitente.perfil',
+                'origen',
+                'destino',
+                'tipoEnvio',
+                'transaccionesPaquete',
+            ])
+            ->where('encomiendas.id_establecimiento_destino', $establecimiento->id_establecimiento)
+            ->whereNull('encomiendas.fecha_entrega_destinatario')
+            ->where('movimiento_actual.estado_fisico', 'Ingresado')
+            ->where('movimiento_actual.id_establecimiento_actual', $establecimiento->id_establecimiento)
+            // No ofrecer una encomienda que esté reservada para otro viaje activo.
+            ->whereNotExists(function ($subQuery) {
+                $subQuery->selectRaw('1')
+                    ->from('detalle_viaje_encomiendas as detalle_viaje')
+                    ->join('manifiestos_viaje as manifiesto', 'manifiesto.id_viaje', '=', 'detalle_viaje.id_viaje')
+                    ->whereColumn('detalle_viaje.id_encomienda', 'encomiendas.id_encomienda')
+                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso'])
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('detalle_viaje.estado_recepcion')
+                            ->orWhereNotIn('detalle_viaje.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    });
+            });
+
+        if ($buscar !== '') {
+            $encomiendas->where('encomiendas.codigo_rastreo', 'like', "%{$buscar}%");
+        }
+
+        $encomiendas = $encomiendas
+            ->orderByDesc('movimiento_actual.fecha_hora')
+            ->orderByDesc('encomiendas.fecha_ingreso')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('menu.cajero.entregas.index', compact(
+            'encomiendas',
+            'establecimiento',
+            'buscar'
+        ));
+    }
+
+    /**
+     * Confirma que el cajero recibió el importe mostrado y registra quién
+     * entregó físicamente la encomienda y cuándo. El movimiento público y el
+     * desglose financiero se incorporarán en sus tareas correspondientes.
+     */
+    public function confirmar(Request $request, int $id)
+    {
+        $datos = $request->validate([
+            'confirmacion_pago' => ['required', 'accepted'],
+            'fecha_dispositivo' => ['nullable', 'date'],
+        ], [
+            'confirmacion_pago.accepted' => 'Debes confirmar que recibiste el importe indicado antes de entregar la encomienda.',
+        ]);
+
+        $fechaHoraEntrega = $this->obtenerFechaHoraEntrega(
+            $datos['fecha_dispositivo'] ?? null
+        );
+
+        if (!$fechaHoraEntrega) {
+            return back()
+                ->withErrors([
+                    'entrega' => 'No fue posible obtener una fecha y hora válida desde internet ni desde el dispositivo. Comprueba el reloj e inténtalo nuevamente.',
+                ])
+                ->withInput();
+        }
+
+        $usuario = Auth::user();
+
+        DB::transaction(function () use ($id, $usuario, $fechaHoraEntrega) {
+            // Bloquear la asignación para determinar de forma segura la sucursal del cajero.
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'Tu usuario de caja no tiene una sucursal asignada.',
+                ]);
+            }
+
+            // Solo se permite operar sobre encomiendas cuyo destino sea esta sucursal.
+            $encomienda = Encomienda::where('id_encomienda', $id)
+                ->where('id_establecimiento_destino', $empleadoSucursal->id_establecimiento)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$encomienda) {
+                abort(404, 'La encomienda no existe o no pertenece a tu sucursal.');
+            }
+
+            if ($encomienda->fecha_entrega_destinatario !== null) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'Esta encomienda ya fue entregada al destinatario.',
+                ]);
+            }
+
+            // Comprobar nuevamente el último movimiento dentro de la transacción.
+            $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $encomienda->id_encomienda)
+                ->orderByDesc('fecha_hora')
+                ->orderByDesc('id_movimiento')
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$ultimoMovimiento
+                || $ultimoMovimiento->estado_fisico !== 'Ingresado'
+                || (int) $ultimoMovimiento->id_establecimiento_actual !== (int) $empleadoSucursal->id_establecimiento
+            ) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'La encomienda no se encuentra disponible físicamente en tu sucursal.',
+                ]);
+            }
+
+            // Evitar entregar un paquete que ya esté reservado para otro viaje activo.
+            $reservadoEnViaje = DetalleViajeEncomienda::where('id_encomienda', $encomienda->id_encomienda)
+                ->whereHas('viaje', function ($query) {
+                    $query->whereIn('estado_viaje', ['Programado', 'En Curso']);
+                })
+                ->where(function ($recepcionQuery) {
+                    $recepcionQuery->whereNull('estado_recepcion')
+                        ->orWhereNotIn('estado_recepcion', ['Recibido', 'Recibido con daño']);
+                })
+                ->exists();
+
+            if ($reservadoEnViaje) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'La encomienda está reservada en un viaje activo y no puede entregarse todavía.',
+                ]);
+            }
+
+            // El registro inicial contiene el total calculado al registrar la encomienda.
+            // Se consulta para confirmar que existe un importe que mostrar al cajero.
+            $transaccionInicial = TransaccionPaquete::where('id_encomienda', $encomienda->id_encomienda)
+                ->orderBy('id_transaccion')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$transaccionInicial) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'No se encontró el importe inicial de esta encomienda. No se puede confirmar la entrega hasta revisar su registro.',
+                ]);
+            }
+
+            $encomienda->fecha_entrega_destinatario = $fechaHoraEntrega;
+            $encomienda->id_usuario_entrega_destinatario = $usuario->id_usuario;
+            $encomienda->save();
+        });
+
+        return redirect()
+            ->route('entregas.index')
+            ->with('success', 'La entrega fue confirmada correctamente. La encomienda ya no aparece entre los retiros pendientes.');
+    }
+
+    /**
+     * Mantiene la regla de Yendo: hora de internet de El Salvador primero y
+     * hora enviada por el dispositivo como respaldo.
+     */
+    private function obtenerFechaHoraEntrega(?string $fechaDispositivo): ?Carbon
+    {
+        $fechaHoraEntrega = null;
+
+        try {
+            $respuestaHora = Http::acceptJson()
+                ->connectTimeout(1)
+                ->timeout(2)
+                ->get('https://timeapi.io/api/Time/current/zone', [
+                    'timeZone' => 'America/El_Salvador',
+                ]);
+
+            $fechaHoraInternet = $respuestaHora->json('dateTime');
+            $zonaHorariaInternet = $respuestaHora->json('timeZone');
+
+            if (
+                $respuestaHora->successful()
+                && $zonaHorariaInternet === 'America/El_Salvador'
+                && is_string($fechaHoraInternet)
+                && $fechaHoraInternet !== ''
+            ) {
+                try {
+                    $fechaHoraEntrega = Carbon::parse($fechaHoraInternet, 'America/El_Salvador');
+                } catch (\Throwable $e) {
+                    $fechaHoraEntrega = null;
+                }
+            }
+        } catch (\Throwable $e) {
+            $fechaHoraEntrega = null;
+        }
+
+        if (!$fechaHoraEntrega && is_string($fechaDispositivo) && $fechaDispositivo !== '') {
+            try {
+                $fechaHoraEntrega = Carbon::parse(
+                    $fechaDispositivo,
+                    'UTC'
+                )->setTimezone('America/El_Salvador');
+            } catch (\Throwable $e) {
+                $fechaHoraEntrega = null;
+            }
+        }
+
+        return $fechaHoraEntrega;
+    }
+}
