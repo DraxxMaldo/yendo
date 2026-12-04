@@ -273,6 +273,18 @@
                         </li>
                     @endif
 
+                    {{-- Menú para entregar devoluciones al remitente --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 4)
+                        <li class="nav-item" id="sidebar-item-devoluciones-remitente">
+                            <a href="{{ route('devoluciones.remitente.index') }}" id="sidebar-link-devoluciones-remitente" title="Devoluciones recibidas"
+                               class="nav-link {{ request()->routeIs('devoluciones.remitente.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('devoluciones.remitente.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-undo-alt" id="sidebar-icon-devoluciones-remitente" aria-hidden="true"></i>
+                                <p id="sidebar-label-devoluciones-remitente">Devoluciones recibidas</p>
+                            </a>
+                        </li>
+                    @endif
+
                     {{-- Menú Auditoría de Paquetes (Visible para cajeros --}}
                     @if(Auth::check() && Auth::user()->id_rol == 4)
                         <li class="nav-item" id="sidebar-item-auditoria-paquetes">

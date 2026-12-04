@@ -165,6 +165,15 @@ class ClienteEncomiendaController extends Controller
                 $descripcionEvento = 'Tu encomienda regresó a la sucursal ' . ($nombreSucursalActual ?? $nombreSucursalOrigen)
                     . ' y está pendiente de ser retirada por ti.';
                 $tipoEvento = 'success';
+            } elseif ($movimiento->estado_fisico === 'Devuelto al remitente') {
+                $claveEvento = 'devuelto_remitente';
+                $tituloEvento = 'Devuelto al remitente';
+                $perfilGestor = optional($movimiento->gestor)->perfil;
+                $nombreEmpleado = trim(($perfilGestor->nombres ?? '') . ' ' . ($perfilGestor->apellidos ?? ''));
+                $descripcionEvento = 'Tu encomienda fue entregada al remitente en '
+                    . ($nombreSucursalActual ?? $nombreSucursalOrigen)
+                    . ($nombreEmpleado !== '' ? ' por ' . $nombreEmpleado . '.' : ' por el personal de la sucursal.');
+                $tipoEvento = 'success';
             } elseif ($movimiento->estado_fisico === 'En Tránsito') {
                 $claveEvento = 'transito';
                 $tituloEvento = 'Tu paquete está en camino';
@@ -257,6 +266,7 @@ class ClienteEncomiendaController extends Controller
             'destino' => 'Recibido en sucursal destino',
             'destino_danado' => 'Recibido en destino con una incidencia',
             'devuelto_origen' => 'Devuelto a sucursal de origen',
+            'devuelto_remitente' => 'Devuelto al remitente',
             'faltante' => 'Faltante reportado',
             'entregado_destinatario' => 'Entregado al destinatario',
             'entregado' => 'Entregado',

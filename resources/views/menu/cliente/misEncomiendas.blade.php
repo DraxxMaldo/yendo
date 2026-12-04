@@ -85,6 +85,10 @@
                         $estadoEtiqueta = 'Devuelto a sucursal de origen';
                         $claseEstado = 'badge-warning text-dark';
                         $ubicacionActual = 'Tu paquete regresó a la sucursal de origen y espera ser retirado.';
+                    } elseif ($encomienda->estado_actual === 'Devuelto al remitente') {
+                        $estadoEtiqueta = 'Devuelto al remitente';
+                        $claseEstado = 'badge-success';
+                        $ubicacionActual = 'Tu encomienda fue recuperada por el remitente en la sucursal de origen.';
                     } elseif ($encomienda->estado_actual === 'Ingresado') {
                         if (
                             $idSucursalActual !== null
