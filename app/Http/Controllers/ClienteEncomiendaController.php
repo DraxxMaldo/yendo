@@ -89,7 +89,7 @@ class ClienteEncomiendaController extends Controller
         // Los movimientos se leen en orden cronológico y se desempatan por su identificador.
         $movimientos = HistorialMovimiento::query()
             ->where('id_encomienda', $encomienda->id_encomienda)
-            ->with('establecimiento')
+            ->with(['establecimiento', 'gestor.perfil'])
             ->orderBy('fecha_hora')
             ->orderBy('id_movimiento')
             ->get();
@@ -165,7 +165,19 @@ class ClienteEncomiendaController extends Controller
                 $descripcionEvento = 'Tu paquete salió de ' . $nombreSucursalOrigen
                     . ' y se dirige a ' . $nombreSucursalDestino . '.';
                 $tipoEvento = 'info';
+            } elseif ($movimiento->estado_fisico === 'Entregado al destinatario') {
+                $claveEvento = 'entregado_destinatario';
+                $tituloEvento = 'Entregado al destinatario';
+                $perfilGestor = optional($movimiento->gestor)->perfil;
+                $nombreEmpleado = trim(
+                    ($perfilGestor->nombres ?? '') . ' ' . ($perfilGestor->apellidos ?? '')
+                );
+                $sucursalEntrega = $nombreSucursalActual ?? $nombreSucursalDestino;
+                $descripcionEvento = 'Tu encomienda fue entregada en ' . $sucursalEntrega
+                    . ($nombreEmpleado !== '' ? ' por ' . $nombreEmpleado . '.' : ' por el personal de la sucursal.');
+                $tipoEvento = 'success';
             } elseif ($movimiento->estado_fisico === 'Entregado') {
+                // Compatibilidad con movimientos históricos que usaban el estado anterior.
                 $claveEvento = 'entregado';
                 $tituloEvento = 'Encomienda entregada';
                 $descripcionEvento = 'El sistema registró la entrega de tu paquete.';
@@ -230,6 +242,7 @@ class ClienteEncomiendaController extends Controller
             'destino' => 'Recibido en sucursal destino',
             'destino_danado' => 'Recibido en destino con una incidencia',
             'faltante' => 'Faltante reportado',
+            'entregado_destinatario' => 'Entregado al destinatario',
             'entregado' => 'Entregado',
             'no_retirado' => 'No retirado',
             'sucursal' => 'En sucursal',
