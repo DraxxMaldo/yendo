@@ -259,6 +259,67 @@ class DashboardAdminController extends Controller
         });
     }
 
+    public function exportarDetalleViajes()
+    {
+        return $this->csv('detalle_viaje_encomiendas_yendo.csv', [
+            'ID viaje', 'Código de rastreo', 'Resultado de entrega',
+            'Estado de recepción', 'Fecha de recepción', 'Correo usuario receptor', 'Observaciones de recepción',
+        ], function ($salida) {
+            DB::table('detalle_viaje_encomiendas')
+                ->join('encomiendas', 'encomiendas.id_encomienda', '=', 'detalle_viaje_encomiendas.id_encomienda')
+                ->leftJoin('usuarios_credenciales as receptor', 'receptor.id_usuario', '=', 'detalle_viaje_encomiendas.id_usuario_logistica_recepcion')
+                ->select([
+                    'detalle_viaje_encomiendas.id_viaje',
+                    'encomiendas.codigo_rastreo',
+                    'detalle_viaje_encomiendas.resultado_entrega',
+                    'detalle_viaje_encomiendas.estado_recepcion',
+                    'detalle_viaje_encomiendas.fecha_recepcion',
+                    'receptor.correo_electronico',
+                    'detalle_viaje_encomiendas.observaciones_recepcion',
+                ])
+                ->orderBy('detalle_viaje_encomiendas.id_viaje')
+                ->orderBy('detalle_viaje_encomiendas.id_encomienda')
+                ->cursor()
+                ->each(function ($fila) use ($salida) {
+                    $this->filaCsv($salida, [
+                        $fila->id_viaje,
+                        $fila->codigo_rastreo,
+                        $fila->resultado_entrega,
+                        $fila->estado_recepcion,
+                        $fila->fecha_recepcion,
+                        $fila->correo_electronico,
+                        $fila->observaciones_recepcion,
+                    ]);
+                });
+        });
+    }
+
+    public function exportarUsuarios()
+    {
+        return $this->csv('usuarios_yendo.csv', [
+            'ID usuario', 'Correo electrónico', 'Rol', 'Cuenta activa',
+        ], function ($salida) {
+            DB::table('usuarios_credenciales')
+                ->leftJoin('roles', 'roles.id_rol', '=', 'usuarios_credenciales.id_rol')
+                ->select([
+                    'usuarios_credenciales.id_usuario',
+                    'usuarios_credenciales.correo_electronico',
+                    'roles.nombre_rol',
+                    'usuarios_credenciales.estado_cuenta',
+                ])
+                ->orderBy('usuarios_credenciales.id_usuario')
+                ->cursor()
+                ->each(function ($fila) use ($salida) {
+                    $this->filaCsv($salida, [
+                        $fila->id_usuario,
+                        $fila->correo_electronico,
+                        $fila->nombre_rol,
+                        $fila->estado_cuenta ? 'Sí' : 'No',
+                    ]);
+                });
+        });
+    }
+
     public function exportarSucursales()
     {
         return $this->csv('sucursales_yendo.csv', [
