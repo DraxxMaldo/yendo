@@ -39,7 +39,7 @@ class ManifiestoViaje extends Model
     {
         return [
             'tipo_viaje' => ['sometimes', 'required', 'string', Rule::in(['Normal', 'Devolucion'])],
-            'id_usuario_repartidor' ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
+            'id_usuario_repartidor' => ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
             'id_establecimiento_origen' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_establecimiento_destino' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_usuario_logistica_creador' => [
