@@ -274,6 +274,7 @@ class DashboardAfiliadoController extends Controller
             ->get();
 
         $totalViajes = (clone $viajesQuery)->count('manifiestos_viaje.id_viaje');
+        $totalEstablecimientos = $establecimientos->count();
 
         $totalRemunerado = DB::table('remuneraciones_remitentes')
             ->join('establecimientos', 'establecimientos.id_establecimiento', '=', 'remuneraciones_remitentes.id_establecimiento')
@@ -293,6 +294,7 @@ class DashboardAfiliadoController extends Controller
             'totalDevueltas',
             'totalIncidencias',
             'totalViajes',
+            'totalEstablecimientos',
             'totalRemunerado',
             'estados',
             'incidenciasPorTipo',
@@ -388,6 +390,21 @@ class DashboardAfiliadoController extends Controller
                     $fila->id_incidencia, $fila->id_viaje, $fila->codigo_rastreo_reportado,
                     $fila->tipo_incidencia, $fila->observaciones, $fila->sucursal_origen,
                     $fila->sucursal_destino, $fila->reportado_por, $fila->fecha_hora,
+                ]));
+        });
+    }
+
+    public function exportarEstablecimientos()
+    {
+        return $this->csv('establecimientos_empresa.csv', [
+            'ID establecimiento', 'Nombre', 'Dirección',
+        ], function ($salida) {
+            $this->establecimientosPropios()
+                ->select('id_establecimiento', 'nombre', 'direccion_exacta')
+                ->orderBy('id_establecimiento')
+                ->cursor()
+                ->each(fn ($fila) => $this->filaCsv($salida, [
+                    $fila->id_establecimiento, $fila->nombre, $fila->direccion_exacta,
                 ]));
         });
     }
