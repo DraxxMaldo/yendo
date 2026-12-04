@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Encomienda;
+use App\Models\HistorialMovimiento;
+use App\Models\IncidenciaRecepcion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -71,4 +73,205 @@ class ClienteEncomiendaController extends Controller
             'buscar'
         ));
     }
+
+    /**
+     * Muestra el recorrido de una encomienda sin permitir consultar paquetes de otros clientes.
+     */
+    public function show(int $id)
+    {
+        // La búsqueda se limita al remitente autenticado; un paquete ajeno responde como no encontrado.
+        $encomienda = Encomienda::query()
+            ->where('id_encomienda', $id)
+            ->where('id_usuario_remitente', Auth::id())
+            ->with(['origen', 'destino'])
+            ->firstOrFail();
+
+        // Los movimientos se leen en orden cronológico y se desempatan por su identificador.
+        $movimientos = HistorialMovimiento::query()
+            ->where('id_encomienda', $encomienda->id_encomienda)
+            ->with('establecimiento')
+            ->orderBy('fecha_hora')
+            ->orderBy('id_movimiento')
+            ->get();
+
+        // Solo se consultan incidencias vinculadas a esta encomienda.
+        // "No coincide con manifiesto" queda excluida porque no pertenece a un paquete concreto.
+        $incidencias = IncidenciaRecepcion::query()
+            ->where('id_encomienda', $encomienda->id_encomienda)
+            ->whereIn('tipo_incidencia', ['Dañado', 'Faltante'])
+            ->orderBy('fecha_hora')
+            ->orderBy('id_incidencia')
+            ->get();
+
+        $nombreSucursalOrigen = optional($encomienda->origen)->nombre ?? 'la sucursal de origen';
+        $nombreSucursalDestino = optional($encomienda->destino)->nombre ?? 'la sucursal de destino';
+        $eventos = collect();
+
+        foreach ($movimientos as $movimiento) {
+            $idSucursalActual = $movimiento->id_establecimiento_actual !== null
+                ? (int) $movimiento->id_establecimiento_actual
+                : null;
+            $nombreSucursalActual = optional($movimiento->establecimiento)->nombre;
+            $claveEvento = 'actualizacion';
+            $tituloEvento = 'Actualización de tu paquete';
+            $descripcionEvento = 'Se registró una actualización en el recorrido de tu encomienda.';
+            $tipoEvento = 'info';
+
+            if ($movimiento->estado_fisico === 'Ingresado') {
+                if (
+                    $idSucursalActual !== null
+                    && $idSucursalActual === (int) $encomienda->id_establecimiento_origen
+                ) {
+                    $claveEvento = 'origen';
+                    $tituloEvento = 'Encomienda recibida';
+                    $descripcionEvento = 'Recibimos tu paquete en la sucursal ' . ($nombreSucursalActual ?? $nombreSucursalOrigen) . '.';
+                    $tipoEvento = 'success';
+                } elseif (
+                    $idSucursalActual !== null
+                    && $encomienda->id_establecimiento_destino !== null
+                    && $idSucursalActual === (int) $encomienda->id_establecimiento_destino
+                ) {
+                    $incidenciaDanio = $incidencias->first(function ($incidencia) use ($movimiento) {
+                        return $incidencia->tipo_incidencia === 'Dañado'
+                            && $incidencia->fecha_hora
+                            && $movimiento->fecha_hora
+                            && $incidencia->fecha_hora->format('Y-m-d H:i:s')
+                                === $movimiento->fecha_hora->format('Y-m-d H:i:s');
+                    });
+
+                    if ($incidenciaDanio) {
+                        $claveEvento = 'destino_danado';
+                        $tituloEvento = 'Recibido en destino con una incidencia';
+                        $descripcionEvento = 'Tu paquete llegó a ' . ($nombreSucursalActual ?? $nombreSucursalDestino)
+                            . ' y fue registrado con una incidencia durante la recepción.';
+                        $tipoEvento = 'warning';
+                    } else {
+                        $claveEvento = 'destino';
+                        $tituloEvento = 'Recibido en sucursal destino';
+                        $descripcionEvento = 'Tu paquete fue recibido en la sucursal '
+                            . ($nombreSucursalActual ?? $nombreSucursalDestino) . '.';
+                        $tipoEvento = 'success';
+                    }
+                } else {
+                    $claveEvento = 'sucursal';
+                    $tituloEvento = 'Paquete ingresado en sucursal';
+                    $descripcionEvento = 'Tu paquete fue registrado en '
+                        . ($nombreSucursalActual ?? 'una sucursal') . '.';
+                    $tipoEvento = 'info';
+                }
+            } elseif ($movimiento->estado_fisico === 'En Tránsito') {
+                $claveEvento = 'transito';
+                $tituloEvento = 'Tu paquete está en camino';
+                $descripcionEvento = 'Tu paquete salió de ' . $nombreSucursalOrigen
+                    . ' y se dirige a ' . $nombreSucursalDestino . '.';
+                $tipoEvento = 'info';
+            } elseif ($movimiento->estado_fisico === 'Entregado') {
+                $claveEvento = 'entregado';
+                $tituloEvento = 'Encomienda entregada';
+                $descripcionEvento = 'El sistema registró la entrega de tu paquete.';
+                $tipoEvento = 'success';
+            } elseif ($movimiento->estado_fisico === 'No Retirado') {
+                $claveEvento = 'no_retirado';
+                $tituloEvento = 'Paquete no retirado';
+                $descripcionEvento = 'Se registró que el paquete no fue retirado.';
+                $tipoEvento = 'warning';
+            }
+
+            $eventos->push([
+                'id' => (int) $movimiento->id_movimiento,
+                'orden' => 0,
+                'clave' => $claveEvento,
+                'fecha' => $movimiento->fecha_hora,
+                'titulo' => $tituloEvento,
+                'descripcion' => $descripcionEvento,
+                'tipo' => $tipoEvento,
+            ]);
+        }
+
+        // Un faltante se registra en incidencias_recepcion, no en historial_movimientos.
+        // Se incorpora como evento solo cuando la incidencia está vinculada a esta encomienda.
+        foreach ($incidencias as $incidencia) {
+            if ($incidencia->tipo_incidencia !== 'Faltante') {
+                continue;
+            }
+
+            $eventos->push([
+                'id' => (int) $incidencia->id_incidencia,
+                'orden' => 1,
+                'clave' => 'faltante',
+                'fecha' => $incidencia->fecha_hora,
+                'titulo' => 'Paquete reportado como faltante',
+                'descripcion' => 'En la sucursal de destino se reportó que el paquete no fue localizado. La recepción permanece pendiente de confirmación.',
+                'tipo' => 'warning',
+            ]);
+        }
+
+        // Se combinan movimientos e incidencias conservando una secuencia cronológica estable.
+        $eventos = $eventos->sort(function ($a, $b) {
+            $comparacionFecha = $a['fecha']->getTimestamp() <=> $b['fecha']->getTimestamp();
+
+            if ($comparacionFecha !== 0) {
+                return $comparacionFecha;
+            }
+
+            $comparacionOrden = $a['orden'] <=> $b['orden'];
+
+            if ($comparacionOrden !== 0) {
+                return $comparacionOrden;
+            }
+
+            return $a['id'] <=> $b['id'];
+        })->values();
+
+        $ultimoEventoReal = $eventos->last();
+        $estadoActual = match ($ultimoEventoReal['clave'] ?? null) {
+            'origen' => 'En sucursal de origen',
+            'transito' => 'En camino',
+            'destino' => 'Recibido en sucursal destino',
+            'destino_danado' => 'Recibido en destino con una incidencia',
+            'faltante' => 'Faltante reportado',
+            'entregado' => 'Entregado',
+            'no_retirado' => 'No retirado',
+            'sucursal' => 'En sucursal',
+            default => 'Sin movimientos registrados',
+        };
+
+        $totalEventosReales = $eventos->count();
+
+        $eventos = $eventos->map(function ($evento, $indice) use ($totalEventosReales) {
+            $evento['estado'] = $indice === $totalEventosReales - 1
+                ? 'Estado actual'
+                : 'Completado';
+
+            return $evento;
+        })->values();
+
+        // Mientras el paquete siga en tránsito o tenga un faltante reportado,
+        // se muestra la recepción en destino como el siguiente paso pendiente.
+        if (
+            $ultimoEventoReal
+            && in_array($ultimoEventoReal['clave'], ['transito', 'faltante'], true)
+            && $encomienda->destino
+        ) {
+            $eventos->push([
+                'id' => null,
+                'orden' => 2,
+                'clave' => 'pendiente',
+                'fecha' => null,
+                'titulo' => 'Recepción en sucursal destino',
+                'descripcion' => $ultimoEventoReal['clave'] === 'faltante'
+                    ? 'La sucursal de destino aún no ha confirmado la recepción de tu paquete.'
+                    : 'Te avisaremos cuando tu paquete sea recibido en ' . $nombreSucursalDestino . '.',
+                'tipo' => 'pending',
+                'estado' => 'Pendiente',
+            ]);
+        }
+
+        return view('menu.cliente.seguimientoEncomienda', compact(
+            'encomienda',
+            'eventos',
+            'estadoActual'
+        ));
+    }
+
 }

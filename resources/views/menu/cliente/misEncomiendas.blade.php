@@ -182,6 +182,13 @@
                                     {{ $fechaUltimaActualizacion }}
                                 </span>
                             </div>
+
+                            <div class="mt-3">
+                                <a href="{{ route('cliente.encomiendas.show', $encomienda->id_encomienda) }}"
+                                   class="btn btn-outline-primary btn-block font-weight-bold">
+                                    <i class="fas fa-route mr-1"></i> Ver seguimiento
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
