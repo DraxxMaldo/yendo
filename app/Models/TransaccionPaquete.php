@@ -18,6 +18,13 @@ class TransaccionPaquete extends Model
         'monto',
         'fecha_transaccion',
         'id_usuario_cajero',
+        'tipo_transaccion',
+        'tarifa_remitente',
+        'tarifa_destinatario',
+        'valor_contraentrega',
+        'remuneracion_remitente',
+        'comision_sucursal',
+        'id_establecimiento',
     ];
 
     protected $casts = [
@@ -26,6 +33,12 @@ class TransaccionPaquete extends Model
         'monto' => 'decimal:2', // Casting a decimal[cite: 3]
         'fecha_transaccion' => 'datetime',
         'id_usuario_cajero' => 'integer',
+        'tarifa_remitente' => 'decimal:2',
+        'tarifa_destinatario' => 'decimal:2',
+        'valor_contraentrega' => 'decimal:2',
+        'remuneracion_remitente' => 'decimal:2',
+        'comision_sucursal' => 'decimal:2',
+        'id_establecimiento' => 'integer',
     ];
 
     public static function validaciones($id = null): array
