@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\CodigoRemuneracionMail;
 use App\Models\EmpleadoSucursal;
 use App\Models\Encomienda;
 use App\Models\HistorialMovimiento;
 use App\Models\TransaccionPaquete;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
 class RemuneracionRemitenteController extends Controller
