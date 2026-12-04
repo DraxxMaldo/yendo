@@ -20,6 +20,7 @@ use App\Http\Controllers\LogisticaController;
 use App\Http\Controllers\RepartidorController;
 use App\Http\Controllers\ClienteEncomiendaController;
 use App\Http\Controllers\EntregaEncomiendaController;
+use App\Http\Controllers\DevolucionRemitenteController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -155,6 +156,13 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::post('/entregas/{id}/iniciar-devolucion', [EntregaEncomiendaController::class, 'iniciarDevolucion'])
         ->whereNumber('id')
         ->name('entregas.devolucion.iniciar');
+    Route::get('/devoluciones-remitente', [DevolucionRemitenteController::class, 'index'])->name('devoluciones.remitente.index');
+    Route::post('/devoluciones-remitente/{id}/enviar-codigo', [DevolucionRemitenteController::class, 'enviarCodigo'])
+        ->whereNumber('id')
+        ->name('devoluciones.remitente.enviar_codigo');
+    Route::post('/devoluciones-remitente/{id}/confirmar', [DevolucionRemitenteController::class, 'confirmar'])
+        ->whereNumber('id')
+        ->name('devoluciones.remitente.confirmar');
 });
 
 // ==========================================
