@@ -170,6 +170,11 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::get('/remuneraciones/buscar', [RemuneracionRemitenteController::class, 'buscar'])->name('remuneraciones.buscar');
     Route::post('/remuneraciones/validar-seleccion', [RemuneracionRemitenteController::class, 'validarSeleccion'])
         ->name('remuneraciones.validar_seleccion');
+
+    Route::post('/remuneraciones/enviar-codigo', [RemuneracionRemitenteController::class, 'enviarCodigo'])
+        ->name('remuneraciones.enviar_codigo');
+    Route::post('/remuneraciones/verificar-codigo', [RemuneracionRemitenteController::class, 'verificarCodigo'])
+        ->name('remuneraciones.verificar_codigo');
 });
 
 // ==========================================
