@@ -178,6 +178,18 @@
                     </li>
                     @endif
 
+                    @if(Auth::check() && Auth::user()->id_rol == 2)
+                    {{-- Dashboard consolidado exclusivo para afiliados --}}
+                    <li class="nav-item" id="sidebar-item-dashboard-afiliado">
+                        <a href="{{ route('afiliado.dashboard') }}" id="sidebar-link-dashboard-afiliado" title="Dashboard de mi empresa"
+                           class="nav-link {{ request()->routeIs('afiliado.dashboard*') ? 'active' : '' }}"
+                           aria-current="{{ request()->routeIs('afiliado.dashboard*') ? 'page' : 'false' }}">
+                            <i class="nav-icon fas fa-chart-pie" id="sidebar-icon-dashboard-afiliado" aria-hidden="true"></i>
+                            <p id="sidebar-label-dashboard-afiliado">Dashboard</p>
+                        </a>
+                    </li>
+                    @endif
+
                     @if(Auth::check() && Auth::user()->id_rol == 1)
                     {{-- Usuarios (se mantiene activo también en create/edit/show) --}}
                     <li class="nav-item" id="sidebar-item-usuarios">
