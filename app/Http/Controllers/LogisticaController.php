@@ -10,6 +10,7 @@ use App\Models\HistorialMovimiento;
 use App\Models\IncidenciaRecepcion;
 use App\Models\ManifiestoViaje;
 use App\Models\UsuarioCredencial;
+use App\Mail\EncomiendaEnTransitoMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -514,9 +515,73 @@ class LogisticaController extends Controller
             return $manifiesto;
         });
 
-        return redirect()
+        // La transacción ya fue confirmada. Las notificaciones se envían fuera de ella
+        // para que un fallo del servicio de correo nunca revierta el despacho.
+        $manifiesto->load([
+            'sucursalOrigen',
+            'sucursalDestino',
+            'detallesViaje.encomienda.remitente.perfil',
+        ]);
+
+        $correosEnviados = 0;
+        $correosFallidos = 0;
+        $fechaHoraCorreo = $manifiesto->fecha_salida
+            ? $manifiesto->fecha_salida->copy()->setTimezone('America/El_Salvador')
+            : $fechaHoraDespacho->copy()->setTimezone('America/El_Salvador');
+
+        foreach ($manifiesto->detallesViaje as $detalle) {
+            $encomienda = $detalle->encomienda;
+            $remitente = $encomienda ? $encomienda->remitente : null;
+            $correoRemitente = $remitente ? trim((string) $remitente->correo_electronico) : '';
+
+            if (!$encomienda || !filter_var($correoRemitente, FILTER_VALIDATE_EMAIL)) {
+                $correosFallidos++;
+                logger()->warning('No se pudo notificar la salida de una encomienda: remitente o correo no válido.', [
+                    'id_viaje' => $manifiesto->id_viaje,
+                    'id_encomienda' => $detalle->id_encomienda,
+                ]);
+                continue;
+            }
+
+            $perfilRemitente = $remitente->perfil;
+            $nombreRemitente = trim(
+                ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+            );
+
+            if ($nombreRemitente === '') {
+                $nombreRemitente = 'Cliente';
+            }
+
+            try {
+                Mail::to($correoRemitente)->send(new EncomiendaEnTransitoMail(
+                    $nombreRemitente,
+                    $encomienda->codigo_rastreo,
+                    $manifiesto->sucursalOrigen->nombre,
+                    $manifiesto->sucursalDestino->nombre,
+                    $fechaHoraCorreo->copy()
+                ));
+
+                $correosEnviados++;
+            } catch (\Throwable $errorCorreo) {
+                report($errorCorreo);
+                $correosFallidos++;
+            }
+        }
+
+        $mensajeExito = "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje->count()} paquete(s) ahora están En Tránsito. Se enviaron {$correosEnviados} aviso(s) por correo.";
+
+        $respuesta = redirect()
             ->route('logistica.viajes.index')
-            ->with('success', "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje()->count()} paquete(s) ahora están En Tránsito.");
+            ->with('success', $mensajeExito);
+
+        if ($correosFallidos > 0) {
+            $respuesta->with(
+                'warning',
+                "El despacho se registró correctamente, pero no fue posible enviar {$correosFallidos} aviso(s) de salida. Revisa la configuración de correo y los registros del sistema."
+            );
+        }
+
+        return $respuesta;
     }
 
 
