@@ -174,7 +174,7 @@
                                     <h5 class="fw-bold text-uppercase mb-0 text-secondary" style="font-size: 0.9rem;">
                                         <i class="fas fa-calculator mr-2 text-primary"></i> Total inicial a cobrar al remitente:
                                     </h5>
-                                    <small class="text-muted" id="detalle-calculo">Tarifas: $0.00 | Valor Declarado: $0.00</small>
+                                    <small class="text-muted" id="detalle-calculo">Tarifa inicial del remitente: $0.00</small>
                                     <h3 class="fw-bold text-success mb-0 mt-1" id="total-cobrar-visual">$0.00</h3>
                                 </div>
                                 <div class="col-md-6 mt-3 mt-md-0">
