@@ -19,7 +19,7 @@
     @stack('estilos')
 </head>
 
-<body class="hold-transition sidebar-mini layout-fixed">
+<body class="hold-transition sidebar-mini layout-fixed {{ request()->routeIs("home") ? "yendo-public-home" : "" }}">
 <div class="wrapper">
 
     {{-- 1. BARRA SUPERIOR --}}
@@ -97,57 +97,56 @@
             </ul>
         @endif
 
-        {{-- Derecha: usuario --}}
+        {{-- Derecha: acceso de usuario --}}
         <ul class="navbar-nav ml-auto" id="topbar-right-nav">
-            <li class="nav-item dropdown" id="user-dropdown-item">
-
-                {{-- Botón tipo píldora --}}
-                <a class="nav-link dropdown-toggle" id="user-dropdown-toggle"
-                   data-toggle="dropdown" href="#" role="button"
-                   aria-haspopup="true" aria-expanded="false" aria-label="Menú de usuario">
-
-                <span id="user-avatar-box" aria-hidden="true">
-                    <i class="fas fa-user-circle"></i>
-                </span>
-
-                    <span id="user-text-block">
-                    <span id="user-name-label">{{ Auth::user()->perfil->nombres ?? 'Usuario' }}</span>
-                    <small id="user-role-label">{{ Auth::user()->rol->nombre_rol ?? 'Administrador' }}</small>
-                </span>
-
-                    <i class="fas fa-chevron-down" id="user-dropdown-chevron" aria-hidden="true"></i>
-                </a>
-
-                {{-- Menú desplegable --}}
-                <div class="dropdown-menu dropdown-menu-right" id="user-dropdown-menu">
-
-                    {{-- Cabecera informativa --}}
-                    <div id="user-menu-header">
-                    <span id="user-menu-avatar" aria-hidden="true">
-                        <i class="fas fa-user-circle"></i>
-                    </span>
-                        <div id="user-menu-text">
-                            <span id="user-menu-name">{{ Auth::user()->perfil->nombres ?? 'Usuario' }}</span>
-                            <small id="user-menu-role">{{ Auth::user()->rol->nombre_rol ?? 'Administrador' }}</small>
-                        </div>
-                    </div>
-
-                    {{-- Perfil --}}
-                    <a href="{{ route('perfil.index') }}" class="dropdown-item user-menu-item" id="user-menu-profile-link">
-                        <i class="fas fa-id-badge" aria-hidden="true"></i>
-                        <span>Perfil</span>
+            @auth
+                <li class="nav-item dropdown" id="user-dropdown-item">
+                    <a class="nav-link dropdown-toggle" id="user-dropdown-toggle"
+                       data-toggle="dropdown" href="#" role="button"
+                       aria-haspopup="true" aria-expanded="false" aria-label="Menú de usuario">
+                        <span id="user-avatar-box" aria-hidden="true">
+                            <i class="fas fa-user-circle"></i>
+                        </span>
+                        <span id="user-text-block">
+                            <span id="user-name-label">{{ Auth::user()->perfil->nombres ?? 'Usuario' }}</span>
+                            <small id="user-role-label">{{ Auth::user()->rol->nombre_rol ?? 'Usuario' }}</small>
+                        </span>
+                        <i class="fas fa-chevron-down" id="user-dropdown-chevron" aria-hidden="true"></i>
                     </a>
 
-                    {{-- Cerrar sesión --}}
-                    <form action="{{ route('logout') }}" method="POST" id="user-menu-logout-form">
-                        @csrf
-                        <button type="submit" class="dropdown-item user-menu-item" id="user-menu-logout-btn">
-                            <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
-                            <span>Cerrar Sesión</span>
-                        </button>
-                    </form>
-                </div>
-            </li>
+                    <div class="dropdown-menu dropdown-menu-right" id="user-dropdown-menu">
+                        <div id="user-menu-header">
+                            <span id="user-menu-avatar" aria-hidden="true">
+                                <i class="fas fa-user-circle"></i>
+                            </span>
+                            <div id="user-menu-text">
+                                <span id="user-menu-name">{{ Auth::user()->perfil->nombres ?? 'Usuario' }}</span>
+                                <small id="user-menu-role">{{ Auth::user()->rol->nombre_rol ?? 'Usuario' }}</small>
+                            </div>
+                        </div>
+
+                        <a href="{{ route('perfil.index') }}" class="dropdown-item user-menu-item" id="user-menu-profile-link">
+                            <i class="fas fa-id-badge" aria-hidden="true"></i>
+                            <span>Perfil</span>
+                        </a>
+
+                        <form action="{{ route('logout') }}" method="POST" id="user-menu-logout-form">
+                            @csrf
+                            <button type="submit" class="dropdown-item user-menu-item" id="user-menu-logout-btn">
+                                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                                <span>Cerrar Sesión</span>
+                            </button>
+                        </form>
+                    </div>
+                </li>
+            @else
+                <li class="nav-item">
+                    <a href="{{ route('login') }}" class="nav-link home-topbar-link">Iniciar sesión</a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('registro') }}" class="nav-link home-topbar-register">Crear cuenta</a>
+                </li>
+            @endauth
         </ul>
     </nav>
 
