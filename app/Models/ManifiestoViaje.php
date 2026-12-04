@@ -38,7 +38,7 @@ class ManifiestoViaje extends Model
     public static function validaciones($id = null): array
     {
         return [
-            'tipo_viaje' => ['required', 'string', Rule::in(['Normal', 'Devolucion'])],
+            'tipo_viaje' => ['sometimes', 'required', 'string', Rule::in(['Normal', 'Devolucion'])],
             'id_usuario_repartidor' ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
             'id_establecimiento_origen' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_establecimiento_destino' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
