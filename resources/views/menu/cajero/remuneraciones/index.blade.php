@@ -32,6 +32,9 @@
                 <h1 class="h3 font-weight-bold mb-1">Remuneraciones</h1>
                 <p class="text-muted mb-0">Consulta y reúne las encomiendas pendientes de pago a sus remitentes.</p>
                 <small class="text-muted"><i class="fas fa-map-marker-alt mr-1"></i>{{ $establecimiento->nombre ?? 'Sucursal asignada' }}</small>
+            <a href="{{ route('remuneraciones.historial') }}" class="btn btn-outline-secondary mt-3 mt-md-0">
+                <i class="fas fa-history mr-1"></i> Historial de remuneraciones
+            </a>
             </div>
         </div>
 
@@ -185,7 +188,7 @@
                                 Continuar con la remuneración <i class="fas fa-arrow-right ml-1"></i>
                             </button>
                             <small class="text-muted d-block mt-2">
-                                En esta etapa solo se revisa la selección. La verificación por código y el pago se implementarán después.
+                                Primero se verifica la identidad del remitente y después el cajero confirma la entrega física del efectivo.
                             </small>
                         </div>
                     </div>
@@ -294,9 +297,31 @@
                     <button type="button" id="btn-reenviar-codigo-remuneracion" class="btn btn-link btn-block mt-2">
                         Enviar otro código
                     </button>
-                    <div id="verificacion-remuneracion-confirmada" class="alert alert-success mt-3 mb-0" style="display:none;">
-                        <i class="fas fa-check-circle mr-1"></i>
-                        Identidad verificada. El pago todavía no se ha realizado.
+                    <div id="verificacion-remuneracion-confirmada" class="border rounded p-3 mt-3" style="display:none;">
+                        <div class="alert alert-success mb-3">
+                            <i class="fas fa-check-circle mr-1"></i>
+                            Identidad verificada correctamente. Aún debes confirmar la entrega del efectivo.
+                        </div>
+                        <h6 class="font-weight-bold">Resumen final de la operación</h6>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Remitente</span><strong id="confirmacion-remitente-final"></strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Encomiendas</span><strong id="confirmacion-cantidad-final"></strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3">
+                            <span>Total a entregar</span><strong class="h5 mb-0" id="confirmacion-total-final"></strong>
+                        </div>
+                        <div class="custom-control custom-checkbox mb-3">
+                            <input type="checkbox" class="custom-control-input" id="confirmacion-entrega-efectivo">
+                            <label class="custom-control-label" for="confirmacion-entrega-efectivo">
+                                Confirmo que entregué físicamente al remitente el importe indicado en efectivo.
+                            </label>
+                        </div>
+                        <button type="button" id="btn-confirmar-remuneracion" class="btn btn-success btn-block font-weight-bold">
+                            <i class="fas fa-money-bill-wave mr-1"></i> Confirmar entrega de efectivo
+                        </button>
+                        <small class="text-muted d-block mt-2">Esta acción registrará el pago y no podrá repetirse para las mismas encomiendas.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -313,6 +338,7 @@ $(function () {
     const buscarUrl = @json(route('remuneraciones.buscar'));
     const enviarCodigoUrl = @json(route('remuneraciones.enviar_codigo'));
     const verificarCodigoUrl = @json(route('remuneraciones.verificar_codigo'));
+    const confirmarUrl = @json(route('remuneraciones.confirmar'));
     const storageKey = 'yendo_remuneraciones_sucursal_{{ $establecimiento->id_establecimiento }}_cajero_{{ Auth::id() }}';
     const csrf = $('meta[name="csrf-token"]').attr('content');
     let encomiendaActual = null;
@@ -546,6 +572,10 @@ $(function () {
             $('#codigo-verificacion-remuneracion').prop('disabled', true);
             $('#btn-verificar-remuneracion').hide();
             $('#btn-reenviar-codigo-remuneracion').hide();
+            $('#confirmacion-remitente-final').text($('#verificacion-remitente').text());
+            $('#confirmacion-cantidad-final').text(data.cantidad + ' paquete(s)');
+            $('#confirmacion-total-final').text(formatoMoneda(data.total));
+            $('#confirmacion-entrega-efectivo').prop('checked', false);
             $('#verificacion-remuneracion-confirmada').show();
         }).fail(function (xhr) {
             const mensaje = xhr.responseJSON && xhr.responseJSON.message
@@ -556,6 +586,36 @@ $(function () {
             if ($('#btn-verificar-remuneracion').is(':visible')) {
                 boton.prop('disabled', false).text('Verificar identidad');
             }
+        });
+    });
+
+    $('#btn-confirmar-remuneracion').on('click', function () {
+        if (!$('#confirmacion-entrega-efectivo').is(':checked')) {
+            mostrarMensajeVerificacion('Marca la confirmación únicamente después de haber entregado físicamente el efectivo.', 'warning');
+            return;
+        }
+
+        const boton = $(this);
+        boton.prop('disabled', true).text('Registrando remuneración...');
+        $.ajax({
+            url: confirmarUrl,
+            method: 'POST',
+            headers: {'X-CSRF-TOKEN': csrf, 'Accept': 'application/json'},
+            data: {
+                encomiendas: seleccionadas.map(function (item) { return item.id; }),
+                confirmacion_entrega: 1
+            }
+        }).done(function (data) {
+            seleccionadas = [];
+            guardarSeleccion();
+            mostrarAlerta(data.message + ' ' + data.correo_message + ' Recibo: ' + data.codigo_recibo, 'success');
+            window.location.href = data.historial_url + '?buscar=' + encodeURIComponent(data.codigo_recibo);
+        }).fail(function (xhr) {
+            const mensaje = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'No fue posible registrar la remuneración. No vuelvas a entregar el efectivo hasta comprobar el estado de la operación.';
+            mostrarMensajeVerificacion(mensaje, 'danger');
+            boton.prop('disabled', false).html('<i class="fas fa-money-bill-wave mr-1"></i> Confirmar entrega de efectivo');
         });
     });
 

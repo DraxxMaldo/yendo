@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Mail\CodigoRemuneracionMail;
+use App\Mail\RemuneracionRealizadaMail;
 use App\Models\EmpleadoSucursal;
 use App\Models\Encomienda;
 use App\Models\HistorialMovimiento;
+use App\Models\RemuneracionRemitente;
+use App\Models\DetalleRemuneracionRemitente;
+use App\Services\RemuneracionReciboService;
 use App\Models\TransaccionPaquete;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -350,6 +354,371 @@ class RemuneracionRemitenteController extends Controller
             'autorizado' => true,
         ]);
     }
+
+
+    /**
+     * Confirma la entrega física de efectivo y registra el lote de forma atómica.
+     * La autorización de identidad de Tarea 3 solo permite esta selección exacta.
+     */
+    public function confirmar(Request $request, RemuneracionReciboService $reciboService)
+    {
+        $datos = $request->validate([
+            'encomiendas' => ['required', 'array', 'min:1', 'max:100'],
+            'encomiendas.*' => ['required', 'integer', 'distinct'],
+            'confirmacion_entrega' => ['required', 'accepted'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $datos['encomiendas'])));
+        sort($ids);
+
+        // Obtiene la misma huella que autorizó el código de un solo uso.
+        $contextoInicial = $this->obtenerContextoSeleccion($ids);
+        $claveBase = $this->claveVerificacionLote(
+            (int) $contextoInicial['remitente_id'],
+            (int) $contextoInicial['cajero_id'],
+            (int) $contextoInicial['establecimiento_id']
+        );
+        $claveAutorizacion = $claveBase . ':autorizacion';
+        $autorizacion = Cache::get($claveAutorizacion);
+
+        if (
+            !$autorizacion
+            || !hash_equals((string) ($autorizacion['huella'] ?? ''), $contextoInicial['huella'])
+            || (int) ($autorizacion['cajero_id'] ?? 0) !== (int) Auth::id()
+            || (int) ($autorizacion['establecimiento_id'] ?? 0) !== (int) $contextoInicial['establecimiento_id']
+        ) {
+            return response()->json([
+                'message' => 'La verificación ya no está vigente o no corresponde a esta selección. Vuelve a verificar la identidad del remitente.',
+            ], 409);
+        }
+
+        $idRemuneracion = DB::transaction(function () use ($ids, $autorizacion) {
+            // 1. Bloquear y comprobar la asignación actual del cajero.
+            $asignacion = EmpleadoSucursal::where('id_usuario', Auth::id())
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$asignacion
+                || (int) $asignacion->id_establecimiento !== (int) $autorizacion['establecimiento_id']
+            ) {
+                throw ValidationException::withMessages([
+                    'encomiendas' => 'Tu sucursal asignada cambió o ya no está disponible. No se registró el pago.',
+                ]);
+            }
+
+            // 2. Bloquear todas las encomiendas, siempre en orden para reducir conflictos.
+            $encomiendas = Encomienda::whereIn('id_encomienda', $ids)
+                ->orderBy('id_encomienda')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id_encomienda');
+
+            if ($encomiendas->count() !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'encomiendas' => 'Una o más encomiendas ya no están disponibles. No se registró el pago.',
+                ]);
+            }
+
+            $remitentes = $encomiendas->pluck('id_usuario_remitente')->unique();
+            if ($remitentes->count() !== 1 || (int) $remitentes->first() !== (int) $autorizacion['remitente_id']) {
+                throw ValidationException::withMessages([
+                    'encomiendas' => 'La selección ya no pertenece al remitente verificado. No se registró el pago.',
+                ]);
+            }
+
+            // 3. Bloquear los cobros de destinatario de la sucursal autorizada.
+            $transacciones = TransaccionPaquete::whereIn('id_encomienda', $ids)
+                ->where('tipo_transaccion', 'Cobro destinatario')
+                ->where('id_establecimiento', $asignacion->id_establecimiento)
+                ->orderBy('id_encomienda')
+                ->orderByDesc('id_transaccion')
+                ->lockForUpdate()
+                ->get()
+                ->groupBy('id_encomienda');
+
+            $detallesHuella = [];
+            $totalCentavos = 0;
+            $transaccionesElegidas = [];
+
+            foreach ($ids as $idEncomienda) {
+                $encomienda = $encomiendas->get($idEncomienda);
+                $transaccion = optional($transacciones->get($idEncomienda))->first();
+
+                if (
+                    !$encomienda
+                    || !$encomienda->fecha_entrega_destinatario
+                    || !$transaccion
+                    || $transaccion->estado_remuneracion !== 'Pendiente'
+                    || $transaccion->remuneracion_remitente === null
+                    || !is_numeric($transaccion->remuneracion_remitente)
+                    || (float) $transaccion->remuneracion_remitente <= 0
+                ) {
+                    throw ValidationException::withMessages([
+                        'encomiendas' => 'Una encomienda ya no está entregada o no tiene una remuneración pendiente válida. No se registró ningún pago.',
+                    ]);
+                }
+
+                // 4. Confirmar que el último movimiento siga siendo la entrega al destinatario.
+                $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $idEncomienda)
+                    ->orderByDesc('fecha_hora')
+                    ->orderByDesc('id_movimiento')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$ultimoMovimiento || $ultimoMovimiento->estado_fisico !== 'Entregado al destinatario') {
+                    throw ValidationException::withMessages([
+                        'encomiendas' => 'El estado de una encomienda cambió. No se registró ningún pago.',
+                    ]);
+                }
+
+                // 5. Impedir que exista ya un detalle de remuneración para el paquete.
+                if (DetalleRemuneracionRemitente::where('id_encomienda', $idEncomienda)->exists()) {
+                    throw ValidationException::withMessages([
+                        'encomiendas' => 'Una encomienda ya fue incluida en otra remuneración. No se registró ningún pago.',
+                    ]);
+                }
+
+                $montoCentavos = (int) round(((float) $transaccion->remuneracion_remitente) * 100);
+                $totalCentavos += $montoCentavos;
+                $detallesHuella[] = [
+                    'id_encomienda' => (int) $idEncomienda,
+                    'id_transaccion' => (int) $transaccion->id_transaccion,
+                    'monto_centavos' => $montoCentavos,
+                ];
+                $transaccionesElegidas[$idEncomienda] = $transaccion;
+            }
+
+            // La autorización debe seguir coincidiendo con paquetes, cobros e importes bloqueados.
+            $snapshot = [
+                'remitente_id' => (int) $remitentes->first(),
+                'cajero_id' => (int) Auth::id(),
+                'establecimiento_id' => (int) $asignacion->id_establecimiento,
+                'encomiendas' => $detallesHuella,
+                'total_centavos' => $totalCentavos,
+            ];
+            $huellaActual = hash('sha256', json_encode($snapshot));
+
+            if (!hash_equals((string) $autorizacion['huella'], $huellaActual)) {
+                throw ValidationException::withMessages([
+                    'encomiendas' => 'Los paquetes o importes cambiaron después de la verificación. Solicita un nuevo código. No se registró el pago.',
+                ]);
+            }
+
+            // 6. Crear lote y detalles; todo permanece dentro de la misma transacción.
+            $lote = RemuneracionRemitente::create([
+                'codigo_recibo' => 'TEMP-' . bin2hex(random_bytes(8)),
+                'id_usuario_remitente' => (int) $remitentes->first(),
+                'id_usuario_cajero' => (int) Auth::id(),
+                'id_establecimiento' => (int) $asignacion->id_establecimiento,
+                'fecha_hora' => now(),
+                'total_remunerado' => number_format($totalCentavos / 100, 2, '.', ''),
+                'cantidad_encomiendas' => count($ids),
+                'medio_pago' => 'Efectivo',
+                'estado_correo' => 'Pendiente',
+            ]);
+
+            foreach ($ids as $idEncomienda) {
+                $transaccion = $transaccionesElegidas[$idEncomienda];
+
+                DetalleRemuneracionRemitente::create([
+                    'id_remuneracion' => $lote->id_remuneracion,
+                    'id_encomienda' => $idEncomienda,
+                    'id_transaccion_origen' => $transaccion->id_transaccion,
+                    'monto_remunerado' => $transaccion->remuneracion_remitente,
+                ]);
+
+                // Solo cambia el estado. El importe original queda intacto.
+                $transaccion->estado_remuneracion = 'Pagada';
+                $transaccion->save();
+            }
+
+            $lote->codigo_recibo = 'REM-' . str_pad((string) $lote->id_remuneracion, 6, '0', STR_PAD_LEFT);
+            $lote->save();
+
+            return (int) $lote->id_remuneracion;
+        }, 3);
+
+        // La autorización se consume únicamente después de confirmar la transacción.
+        Cache::forget($claveAutorizacion);
+
+        // El envío ocurre fuera de la transacción financiera: un fallo de correo no revierte el pago.
+        $lote = RemuneracionRemitente::with([
+            'remitente.perfil',
+            'cajero.perfil',
+            'establecimiento',
+            'detalles.encomienda',
+            'detalles.transaccionOrigen',
+        ])->findOrFail($idRemuneracion);
+
+        try {
+            $pdf = $reciboService->generar($lote);
+            $correo = (string) optional($lote->remitente)->correo_electronico;
+
+            if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                throw new \RuntimeException('El remitente no tiene un correo válido registrado.');
+            }
+
+            Mail::to($correo)->send(new RemuneracionRealizadaMail($lote, $pdf));
+
+            $lote->estado_correo = 'Enviado';
+            $lote->fecha_envio_correo = now();
+            $lote->save();
+        } catch (\Throwable $e) {
+            $lote->estado_correo = 'Fallido';
+            $lote->save();
+            report($e);
+        }
+
+        return response()->json([
+            'message' => 'La entrega de efectivo quedó registrada correctamente.',
+            'codigo_recibo' => $lote->codigo_recibo,
+            'estado_correo' => $lote->estado_correo,
+            'pdf_url' => route('remuneraciones.pdf', $lote->id_remuneracion),
+            'historial_url' => route('remuneraciones.historial'),
+            'correo_message' => $lote->estado_correo === 'Enviado'
+                ? 'El comprobante fue enviado al correo del remitente.'
+                : 'El pago quedó registrado, pero el correo no pudo enviarse. Puedes reenviarlo desde el historial.',
+        ]);
+    }
+
+    /**
+     * Historial limitado a la sucursal donde se registró el cobro al destinatario.
+     */
+    public function historial(Request $request)
+    {
+        $asignacion = $this->obtenerAsignacionCajero();
+        $buscar = trim((string) $request->query('buscar', ''));
+
+        $remuneraciones = RemuneracionRemitente::with([
+            'remitente.perfil',
+            'cajero.perfil',
+            'establecimiento',
+        ])
+            ->where('id_establecimiento', $asignacion->id_establecimiento)
+            ->when($buscar !== '', function ($query) use ($buscar) {
+                $query->where(function ($filtro) use ($buscar) {
+                    $filtro->where('codigo_recibo', 'like', "%{$buscar}%")
+                        ->orWhereHas('remitente', function ($usuario) use ($buscar) {
+                            $usuario->where('correo_electronico', 'like', "%{$buscar}%")
+                                ->orWhereHas('perfil', function ($perfil) use ($buscar) {
+                                    $perfil->where('nombres', 'like', "%{$buscar}%")
+                                        ->orWhere('apellidos', 'like', "%{$buscar}%");
+                                });
+                        });
+                });
+            })
+            ->orderByDesc('fecha_hora')
+            ->orderByDesc('id_remuneracion')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('menu.cajero.remuneraciones.historial', [
+            'remuneraciones' => $remuneraciones,
+            'buscar' => $buscar,
+            'establecimiento' => $asignacion->establecimiento,
+        ]);
+    }
+
+    /**
+     * Devuelve los paquetes de un lote para el modal de detalles del historial.
+     */
+    public function detalleHistorial(int $id)
+    {
+        $lote = $this->obtenerLoteDeSucursal($id);
+        $lote->load(['remitente.perfil', 'cajero.perfil', 'establecimiento', 'detalles.encomienda']);
+
+        $perfilRemitente = optional($lote->remitente)->perfil;
+        $perfilCajero = optional($lote->cajero)->perfil;
+
+        return response()->json([
+            'recibo' => $lote->codigo_recibo,
+            'remitente' => trim(($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')),
+            'correo' => optional($lote->remitente)->correo_electronico,
+            'cajero' => trim(($perfilCajero->nombres ?? '') . ' ' . ($perfilCajero->apellidos ?? '')),
+            'sucursal' => optional($lote->establecimiento)->nombre,
+            'fecha' => optional($lote->fecha_hora)->format('d/m/Y H:i'),
+            'cantidad' => $lote->cantidad_encomiendas,
+            'total' => number_format((float) $lote->total_remunerado, 2, '.', ''),
+            'medio_pago' => $lote->medio_pago,
+            'estado_correo' => $lote->estado_correo,
+            'paquetes' => $lote->detalles->map(function ($detalle) {
+                return [
+                    'codigo' => optional($detalle->encomienda)->codigo_rastreo ?? 'No disponible',
+                    'contraentrega' => optional($detalle->encomienda)->es_pago_contraentrega ? 'Sí' : 'No',
+                    'importe' => number_format((float) $detalle->monto_remunerado, 2, '.', ''),
+                ];
+            })->values(),
+        ]);
+    }
+
+    public function descargarPdf(int $id, RemuneracionReciboService $reciboService)
+    {
+        $lote = $this->obtenerLoteDeSucursal($id);
+        $lote->load([
+            'remitente.perfil',
+            'cajero.perfil',
+            'establecimiento',
+            'detalles.encomienda',
+        ]);
+
+        $pdf = $reciboService->generar($lote);
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf;
+        }, 'recibo-' . $lote->codigo_recibo . '.pdf', [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+
+    public function reenviarCorreo(int $id, RemuneracionReciboService $reciboService)
+    {
+        $lote = $this->obtenerLoteDeSucursal($id);
+        $lote->load([
+            'remitente.perfil',
+            'cajero.perfil',
+            'establecimiento',
+            'detalles.encomienda',
+        ]);
+
+        try {
+            $correo = (string) optional($lote->remitente)->correo_electronico;
+            if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                throw new \RuntimeException('El remitente no tiene un correo válido registrado.');
+            }
+
+            $pdf = $reciboService->generar($lote);
+            Mail::to($correo)->send(new RemuneracionRealizadaMail($lote, $pdf));
+
+            $lote->estado_correo = 'Enviado';
+            $lote->fecha_envio_correo = now();
+            $lote->save();
+
+            return response()->json([
+                'message' => 'El comprobante fue enviado nuevamente al remitente.',
+                'estado_correo' => $lote->estado_correo,
+            ]);
+        } catch (\Throwable $e) {
+            $lote->estado_correo = 'Fallido';
+            $lote->save();
+            report($e);
+
+            return response()->json([
+                'message' => 'No fue posible enviar el comprobante. El pago continúa registrado y puedes intentarlo nuevamente.',
+                'estado_correo' => 'Fallido',
+            ], 500);
+        }
+    }
+
+    private function obtenerLoteDeSucursal(int $id): RemuneracionRemitente
+    {
+        $asignacion = $this->obtenerAsignacionCajero();
+
+        return RemuneracionRemitente::where('id_remuneracion', $id)
+            ->where('id_establecimiento', $asignacion->id_establecimiento)
+            ->firstOrFail();
+    }
+
 
     /**
      * Reconsulta todas las encomiendas y construye una huella estable del lote.
