@@ -7,65 +7,161 @@
 @endpush
 
 @section('contenido')
-    <div class="container py-4">
-        <div class="row justify-content-center">
-            <div class="col-md-11">
-                <div class="card border-0 shadow-lg p-4" style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo) !important; border-radius: 8px;">
+<div class="destinos-page">
+    <section class="destinos-hero">
+        <div class="destinos-hero-icon"><i class="fas fa-map-marked-alt"></i></div>
+        <div>
+            <span class="destinos-eyebrow">RED DE SUCURSALES YENDO</span>
+            <h2>Encuentra tu próximo destino</h2>
+            <p>Conoce los establecimientos que forman parte de nuestra red. Explora sus ubicaciones, identifica el negocio al que pertenecen y encuentra la sucursal que necesitas.</p>
+        </div>
+        <div class="destinos-hero-count">
+            <strong>{{ $destinos->total() }}</strong>
+            <span>establecimientos</span>
+        </div>
+    </section>
 
-                    <div class="text-center mb-4">
-                        <i class="fas fa-map-marked-alt fa-3x mb-3" style="color: var(--midnight-indigo);"></i>
-                        <h2 class="fw-bold" style="color: var(--midnight-indigo);">Destinos y Establecimientos Yendo</h2>
-                        <p class="text-muted">Consulta nuestra red de sucursales y puntos de entrega oficiales disponibles para tus encomiendas.</p>
-                    </div>
+    <section class="destinos-filter-panel" aria-label="Filtros de establecimientos">
+        <div class="destinos-filter-heading">
+            <div>
+                <span class="destinos-eyebrow">BUSCA A TU MANERA</span>
+                <h3><i class="fas fa-sliders-h"></i> Filtrar establecimientos</h3>
+            </div>
+            <a href="{{ route('destinos') }}" class="destinos-clear-link"><i class="fas fa-undo"></i> Limpiar filtros</a>
+        </div>
 
-                    <div class="row">
-                        @forelse($destinos as $destino)
-                            @php
-                                // Validamos si el establecimiento tiene imagen guardada en storage
-                                $urlImagenDestino = $destino->imagen && Storage::disk('public')->exists($destino->imagen)
-                                    ? asset('storage/' . $destino->imagen)
-                                    : 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80'; // Imagen por defecto de logística/sucursal
-                            @endphp
-
-                            <div class="col-md-4 mb-4">
-                                <div class="card h-100 bg-white border-dark shadow-sm" style="border: 2px solid var(--midnight-indigo); border-radius: 6px; overflow: hidden;">
-
-                                    {{-- Imagen del establecimiento --}}
-                                    <img src="{{ $urlImagenDestino }}" alt="{{ $destino->nombre }}" class="card-img-top" style="height: 180px; object-fit: cover; border-bottom: 2px solid var(--midnight-indigo);">
-
-                                    <div class="card-body d-flex flex-column p-3">
-                                        <h5 class="fw-bold text-dark mb-2">
-                                            <i class="fas fa-building mr-1" style="color: var(--midnight-indigo);"></i> {{ $destino->nombre }}
-                                        </h5>
-
-                                        <p class="small text-muted mb-3 flex-grow-1">
-                                            <i class="fas fa-map-marker-alt mr-1 text-danger"></i> <strong>Dirección:</strong> {{ $destino->direccion_exacta ?? 'No especificada' }}
-                                        </p>
-
-                                        <div class="mt-auto pt-2 border-top">
-                                            <span class="badge badge-pill badge-primary px-3 py-2" style="background-color: var(--midnight-indigo); font-size: 0.75rem;">
-                                                <i class="fas fa-check-circle mr-1"></i> Sucursal Activa
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="col-12 text-center py-5">
-                                <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
-                                <p class="text-muted fw-bold">No hay establecimientos ni destinos registrados en este momento.</p>
-                            </div>
-                        @endforelse
-                    </div>
-
-                    <div class="text-center mt-4">
-                        <a href="{{ route('home') }}" class="btn fw-bold rounded-pill px-4 py-2 shadow-sm" style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
-                            <i class="fas fa-arrow-left mr-2"></i> Volver al Inicio
-                        </a>
-                    </div>
-
+        <form method="GET" action="{{ route('destinos') }}" class="destinos-filter-form">
+            <div class="destinos-filter-field destinos-filter-search">
+                <label for="destinos-buscar">Nombre de sucursal o negocio</label>
+                <div class="destinos-input-wrap">
+                    <i class="fas fa-search"></i>
+                    <input id="destinos-buscar" type="search" name="buscar" value="{{ request('buscar') }}" placeholder="Ej. Centro, Yendo Express...">
                 </div>
             </div>
+
+            <div class="destinos-filter-field">
+                <label for="destinos-negocio">Negocio</label>
+                <select id="destinos-negocio" name="negocio">
+                    <option value="">Todos los negocios</option>
+                    @foreach($negocios as $negocio)
+                        <option value="{{ $negocio }}" {{ request('negocio') === $negocio ? 'selected' : '' }}>{{ $negocio }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="destinos-filter-field">
+                <label for="destinos-departamento">Departamento</label>
+                <select id="destinos-departamento" name="departamento">
+                    <option value="">Todos los departamentos</option>
+                    @foreach($departamentos as $departamento)
+                        <option value="{{ $departamento->id_departamento }}" {{ (string) request('departamento') === (string) $departamento->id_departamento ? 'selected' : '' }}>{{ $departamento->nombre_departamento }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="destinos-filter-field">
+                <label for="destinos-distrito">Distrito</label>
+                <select id="destinos-distrito" name="distrito">
+                    <option value="">Todos los distritos</option>
+                    @foreach($distritos as $distrito)
+                        <option value="{{ $distrito->id_distrito }}" {{ (string) request('distrito') === (string) $distrito->id_distrito ? 'selected' : '' }}>{{ $distrito->nombre_distrito }}{{ $distrito->municipio ? ' · ' . $distrito->municipio->nombre_municipio : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="destinos-filter-field">
+                <label for="destinos-zona">Zona</label>
+                <select id="destinos-zona" name="zona">
+                    <option value="">Todas las zonas</option>
+                    @foreach($zonas as $zona)
+                        <option value="{{ $zona->id_zona }}" {{ (string) request('zona') === (string) $zona->id_zona ? 'selected' : '' }}>{{ $zona->nombre_zona }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="destinos-filter-actions">
+                <button type="submit" class="destinos-button"><i class="fas fa-filter"></i> Aplicar filtros</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="destinos-results-heading">
+        <div>
+            <span class="destinos-eyebrow">PUNTOS DE ATENCIÓN</span>
+            <h3>Establecimientos disponibles</h3>
         </div>
+        <span class="destinos-results-count">Mostrando {{ $destinos->firstItem() ?? 0 }}–{{ $destinos->lastItem() ?? 0 }} de {{ $destinos->total() }}</span>
     </div>
+
+    <section class="destinos-grid">
+        @forelse($destinos as $destino)
+            @php
+                $urlImagenDestino = $destino->imagen && Storage::disk('public')->exists($destino->imagen)
+                    ? asset('storage/' . $destino->imagen)
+                    : 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8311a?auto=format&fit=crop&w=900&q=80';
+                $perfilNegocio = $destino->creador ? $destino->creador->perfil : null;
+                $departamentoDestino = $destino->distrito && $destino->distrito->municipio
+                    ? $destino->distrito->municipio->departamento
+                    : null;
+                $municipioDestino = $destino->distrito ? $destino->distrito->municipio : null;
+                $zonaDestino = $departamentoDestino ? $departamentoDestino->zona : null;
+            @endphp
+
+            <article class="destinos-card">
+                <div class="destinos-card-image">
+                    <img src="{{ $urlImagenDestino }}" alt="Fotografía de {{ $destino->nombre }}" loading="lazy">
+                    <span class="destinos-card-tag"><i class="fas fa-map-pin"></i> Sucursal Yendo</span>
+                </div>
+
+                <div class="destinos-card-body">
+                    <span class="destinos-card-business"><i class="fas fa-store"></i> {{ $perfilNegocio && $perfilNegocio->nombre_negocio ? $perfilNegocio->nombre_negocio : 'Negocio afiliado' }}</span>
+                    <h4>{{ $destino->nombre }}</h4>
+
+                    <div class="destinos-card-location">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span>
+                            @if($destino->distrito)
+                                {{ $destino->distrito->nombre_distrito }}
+                            @endif
+                            @if($municipioDestino)
+                                {{ $destino->distrito ? ', ' : '' }}{{ $municipioDestino->nombre_municipio }}
+                            @endif
+                            @if($departamentoDestino)
+                                {{ ($destino->distrito || $municipioDestino) ? ', ' : '' }}{{ $departamentoDestino->nombre_departamento }}
+                            @endif
+                            @if(!$destino->distrito)
+                                Ubicación no especificada
+                            @endif
+                        </span>
+                    </div>
+
+                    @if($zonaDestino)
+                        <div class="destinos-card-zone"><i class="fas fa-compass"></i> {{ $zonaDestino->nombre_zona }}</div>
+                    @endif
+
+                    @if($destino->direccion_exacta)
+                        <p class="destinos-card-address"><strong>Dirección:</strong> {{ $destino->direccion_exacta }}</p>
+                    @endif
+                </div>
+            </article>
+        @empty
+            <div class="destinos-empty">
+                <i class="fas fa-search"></i>
+                <h4>No encontramos establecimientos</h4>
+                <p>No hay sucursales que coincidan con los filtros seleccionados. Prueba con otros criterios o limpia los filtros.</p>
+                <a href="{{ route('destinos') }}" class="destinos-button"><i class="fas fa-undo"></i> Ver todos los destinos</a>
+            </div>
+        @endforelse
+    </section>
+
+    @if($destinos->hasPages())
+        <nav class="destinos-pagination" aria-label="Paginación de establecimientos">
+            {{ $destinos->links() }}
+        </nav>
+    @endif
+
+    <div class="destinos-footer-action">
+        <a href="{{ route('home') }}"><i class="fas fa-arrow-left"></i> Volver al inicio</a>
+    </div>
+</div>
 @endsection
