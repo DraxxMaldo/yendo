@@ -245,8 +245,8 @@ class EntregaEncomiendaController extends Controller
                     $query->whereIn('estado_viaje', ['Programado', 'En Curso']);
                 })
                 ->where(function ($recepcionQuery) {
-                    $recepcionQuery->whereNull('estado_recepcion')
-                        ->orWhereNotIn('detalle_viaje.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    $recepcionQuery->whereNull('detalle_viaje_encomiendas.estado_recepcion')
+                        ->orWhereNotIn('detalle_viaje_encomiendas.estado_recepcion', ['Recibido', 'Recibido con daño']);
                 })
                 ->exists();
 
