@@ -262,7 +262,7 @@
                                                     <span>Base de futura remuneración del remitente</span>
                                                     <strong>US$ {{ number_format($desglose['remuneracion_remitente'], 2) }}</strong>
                                                 </div>
-                                                <small class="d-block mt-2">La remuneración solo queda preparada como dato. No se está realizando ningún pago al remitente.</small>
+                                                <small class="d-block mt-2">Estado de remuneración: pendiente de pago. Este módulo solo prepara el importe; no realiza pagos al remitente.</small>
                                             </div>
                                         @else
                                             <p class="text-danger mb-0">
