@@ -1298,9 +1298,15 @@ class LogisticaController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$encomienda || (int) $encomienda->id_establecimiento_destino !== (int) $empleadoSucursal->id_establecimiento) {
+                $idSucursalEsperada = $viaje->tipo_viaje === 'Devolucion'
+                    ? $encomienda?->id_establecimiento_origen
+                    : $encomienda?->id_establecimiento_destino;
+
+                if (!$encomienda || (int) $idSucursalEsperada !== (int) $empleadoSucursal->id_establecimiento) {
                     throw ValidationException::withMessages([
-                        'codigo_rastreo_reportado' => 'Para reportar un faltante debes indicar el código de un paquete cuyo destino sea esta sucursal.',
+                        'codigo_rastreo_reportado' => $viaje->tipo_viaje === 'Devolucion'
+                            ? 'Para reportar un faltante debes indicar una encomienda que originalmente pertenezca a esta sucursal.'
+                            : 'Para reportar un faltante debes indicar el código de un paquete cuyo destino sea esta sucursal.',
                     ]);
                 }
 
