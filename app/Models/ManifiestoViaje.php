@@ -14,6 +14,7 @@ class ManifiestoViaje extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'tipo_viaje',
         'id_usuario_repartidor',
         'id_establecimiento_origen',
         'id_establecimiento_destino',
@@ -25,6 +26,7 @@ class ManifiestoViaje extends Model
     ];
 
     protected $casts = [
+        'tipo_viaje' => 'string',
         'id_usuario_repartidor' => 'integer',
         'id_establecimiento_origen' => 'integer',
         'id_establecimiento_destino' => 'integer',
@@ -36,7 +38,8 @@ class ManifiestoViaje extends Model
     public static function validaciones($id = null): array
     {
         return [
-            'id_usuario_repartidor' => ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
+            'tipo_viaje' => ['required', 'string', Rule::in(['Normal', 'Devolucion'])],
+            'id_usuario_repartidor' ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
             'id_establecimiento_origen' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_establecimiento_destino' => ['required', 'integer', 'exists:establecimientos,id_establecimiento'],
             'id_usuario_logistica_creador' => [
