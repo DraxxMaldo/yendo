@@ -44,7 +44,7 @@
                         <div class="card-header d-flex justify-content-between align-items-center"
                              style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
                             <div>
-                                <small class="text-uppercase font-weight-bold" style="opacity: .8;">Manifiesto entrante</small>
+                                <small class="text-uppercase font-weight-bold" style="opacity: .8;">{{ $viaje->tipo_viaje === 'Devolucion' ? 'Manifiesto de devolución entrante' : 'Manifiesto normal entrante' }}</small>
                                 <h5 class="font-weight-bold mb-0">Viaje #{{ $viaje->id_viaje }}</h5>
                             </div>
                             @if($viaje->estado_viaje === 'Finalizado')
