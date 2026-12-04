@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\Departamento;
-use App\\Models\\Distrito;
-use App\\Models\\Establecimiento;
-use App\\Models\\PerfilPersona;
-use App\\Models\\Zona;
-use Illuminate\\Http\\Request;
+use App\Models\Departamento;
+use App\Models\Distrito;
+use App\Models\Establecimiento;
+use App\Models\PerfilPersona;
+use App\Models\Zona;
+use Illuminate\Http\Request;
 
 class DestinoController extends Controller
 {
