@@ -1,295 +1,309 @@
 /* ==========================================================================
-   DESTINOS Y SUCURSALES - NEOBRUTALISTA | MIDNIGHT INDIGO + VANILLA CREAM
-   Archivo: public/css/destinos.css
-
-- Solo CSS: no modifica la estructura HTML de la vista blade.
-- Cubre: tarjeta contenedora principal, grid de tarjetas de sucursales,
-  imágenes, badges e интерактивность (hover y animaciones).
-- Mantiene la consistencia con el diseño estandarizado del sistema Yendo.
+   DESTINOS Y ESTABLECIMIENTOS - YENDO
+   Identidad: Midnight Indigo, Vanilla Cream y acentos cálidos.
    ========================================================================== */
-
-/* =========================
-   GLOBAL VARIABLES
-========================= */
 :root {
-    --midnight-indigo: #282B4A;
-    --midnight-light: #414568;
-    --midnight-dark: #1D2038;
-    --midnight-muted: #4A4E73;
-    --vanilla-cream: #EEEBDA;
-    --cream-light: #F7F5E9;
-    --cream-dark: #DCD8C5;
-    --accent-primary: #D9825B;
-    --accent-secondary: #8DAA91;
-    --accent-tertiary: #D8B45A;
-    --color-danger: #C65B5B;
-
-    --dest-border: 3px;
-    --dest-radius: 6px;
-    --dest-speed: .18s;
-    --dest-ease: cubic-bezier(.2, .8, .2, 1);
-    --dest-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --dest-indigo: #282B4A;
+    --dest-indigo-dark: #1D2038;
+    --dest-indigo-soft: #414568;
+    --dest-cream: #EEEBDA;
+    --dest-cream-light: #F7F5E9;
+    --dest-coral: #D9825B;
+    --dest-sage: #8DAA91;
+    --dest-gold: #D8B45A;
+    --dest-muted: #62647D;
+    --dest-line: rgba(40, 43, 74, .16);
+    --dest-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
+.destinos-page {
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 1.5rem clamp(.75rem, 2.5vw, 2rem) 2.5rem;
+    color: var(--dest-indigo-dark);
+}
+.destinos-page *, .destinos-page *::before, .destinos-page *::after { box-sizing: border-box; }
 
-/* ==========================================================================
-   1) TARJETA PRINCIPAL DE LA PÁGINA
-   ========================================================================== */
-.container.py-4 .card.shadow-lg {
+.destinos-hero {
     position: relative;
-    background-color: var(--cream-light) !important;      /* anula el inline de vanilla-cream */
-    color: var(--midnight-indigo);
-    border-radius: 8px;
-    outline: 1px solid var(--midnight-dark);              /* completa el borde inline a 3 px visuales */
-    box-shadow: 10px 10px 0 var(--accent-primary) !important;   /* anula .shadow-lg */
-    animation: dest-entrada .5s var(--dest-ease) both;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.4rem;
+    padding: clamp(1.5rem, 4vw, 2.6rem);
+    overflow: hidden;
+    background: var(--dest-indigo);
+    color: var(--dest-cream-light);
+    border: 3px solid var(--dest-indigo-dark);
+    border-radius: 7px;
+    box-shadow: 7px 7px 0 var(--dest-coral);
 }
-
-@keyframes dest-entrada {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Etiqueta decorativa superior (sello neobrutalista) */
-.container.py-4 .card.shadow-lg::before {
-    content: "Red Yendo";
+.destinos-hero::after {
+    content: "";
     position: absolute;
-    top: -16px;
-    left: 20px;
-    padding: .3rem .75rem;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark);
-    border: 2px solid var(--midnight-dark);
-    border-radius: 3px;
-    box-shadow: 3px 3px 0 var(--midnight-dark);
-    font-family: var(--dest-font-mono);
-    font-size: .7rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transform: rotate(-2deg);
+    width: 250px;
+    height: 250px;
+    top: -155px;
+    right: 13%;
+    border: 1px solid rgba(247,245,233,.18);
+    border-radius: 50%;
+    box-shadow: 0 0 0 28px rgba(247,245,233,.035), 0 0 0 58px rgba(247,245,233,.025);
+    pointer-events: none;
 }
-
-/* Encabezado principal (Icono, Título y Descripción) */
-.container.py-4 .card.shadow-lg > .text-center.mb-4 {
-    padding-bottom: 1.5rem;
-    border-bottom: var(--dest-border) solid var(--midnight-indigo);
-}
-
-.container.py-4 .card.shadow-lg > .text-center.mb-4 i.fa-map-marked-alt {
-    display: inline-grid;
+.destinos-hero-icon {
+    display: grid;
     place-items: center;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 1rem !important;
-    background-color: var(--accent-tertiary);
-    color: var(--midnight-dark) !important;
-    border: var(--dest-border) solid var(--midnight-dark);
+    width: 68px;
+    height: 68px;
+    background: var(--dest-gold);
+    color: var(--dest-indigo-dark);
+    border: 2px solid var(--dest-indigo-dark);
     border-radius: 6px;
-    box-shadow: 4px 4px 0 var(--midnight-dark);
-    font-size: 1.8rem;
+    box-shadow: 4px 4px 0 var(--dest-indigo-dark);
+    font-size: 1.7rem;
     transform: rotate(-3deg);
 }
-
-.container.py-4 .card.shadow-lg > .text-center.mb-4 h2.fw-bold {
-    font-size: clamp(1.4rem, 3.8vw, 2.1rem);
-    font-weight: 900 !important;
-    letter-spacing: -.02em;
-    text-transform: uppercase;
-}
-
-.container.py-4 .card.shadow-lg > .text-center.mb-4 p.text-muted {
-    color: var(--midnight-muted) !important;
-    font-weight: 700;
-}
-
-
-/* ==========================================================================
-   2) TARJETAS DE SUCURSALES / DESTINOS (GRID)
-   ========================================================================== */
-.container.py-4 .card.shadow-lg .row .col-md-4 {
-    display: flex;
-}
-
-.container.py-4 .card.shadow-lg .row .col-md-4 > .card.border-dark {
-    position: relative;
-    width: 100%;
-    background-color: #fff !important;
-    border: var(--dest-border) solid var(--midnight-dark) !important;
-    border-radius: var(--dest-radius) !important;
-    box-shadow: 4px 4px 0 var(--midnight-dark) !important;
-    transition: transform var(--dest-speed) var(--dest-ease),
-    box-shadow var(--dest-speed) var(--dest-ease);
-}
-
-/* Efecto Hover en las tarjetas de sucursales */
-.container.py-4 .card.shadow-lg .row .col-md-4 > .card.border-dark:hover {
-    transform: translate(-3px, -3px);
-    box-shadow: 7px 7px 0 var(--accent-primary) !important;
-}
-
-/* Imagen del establecimiento dentro de la tarjeta */
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-img-top {
-    height: 180px;
-    object-fit: cover;
-    border-bottom: var(--dest-border) solid var(--midnight-dark) !important;
-}
-
-/* Cuerpo de la tarjeta de sucursal */
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-body {
-    padding: 1.25rem !important;
-}
-
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-body h5.fw-bold {
-    font-size: 1.05rem;
-    font-weight: 900 !important;
-    letter-spacing: .02em;
-    text-transform: uppercase;
-    color: var(--midnight-indigo) !important;
-}
-
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-body h5.fw-bold i.fa-building {
-    color: var(--accent-primary) !important;
-}
-
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-body p.small.text-muted {
-    color: var(--midnight-muted) !important;
-    font-weight: 700;
-    line-height: 1.45;
-}
-
-/* Divisor interno del footer de la tarjeta */
-.container.py-4 .card.shadow-lg .row .col-md-4 .card-body .mt-auto {
-    border-top: 2px solid var(--cream-dark) !important;
-    padding-top: .75rem !important;
-}
-
-/* Badge de "Sucursal Activa" */
-.container.py-4 .card.shadow-lg .row .col-md-4 .badge-primary {
+.destinos-eyebrow {
     display: inline-block;
-    background-color: var(--midnight-indigo) !important;
-    color: var(--vanilla-cream) !important;
-    border: 2px solid var(--midnight-dark);
+    color: #A35F45;
+    font-family: var(--dest-mono);
+    font-size: .68rem;
+    font-weight: 900;
+    letter-spacing: .12em;
+    line-height: 1.5;
+}
+.destinos-hero .destinos-eyebrow { color: var(--dest-gold); }
+.destinos-hero h2 {
+    margin: .35rem 0 .55rem;
+    color: var(--dest-cream-light);
+    font-size: clamp(1.7rem, 3.2vw, 2.65rem);
+    font-weight: 950;
+    letter-spacing: -.045em;
+    line-height: 1.08;
+}
+.destinos-hero p {
+    max-width: 780px;
+    margin: 0;
+    color: rgba(247,245,233,.78);
+    font-size: .96rem;
+    line-height: 1.7;
+}
+.destinos-hero-count {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 125px;
+    padding: .85rem 1rem;
+    background: rgba(247,245,233,.08);
+    border: 1px solid rgba(247,245,233,.25);
+    text-align: center;
+}
+.destinos-hero-count strong { color: var(--dest-gold); font-size: 2rem; font-weight: 950; line-height: 1; }
+.destinos-hero-count span { margin-top: .45rem; color: var(--dest-cream-light); font-size: .7rem; font-weight: 800; text-transform: uppercase; }
+
+.destinos-filter-panel {
+    margin-top: 2rem;
+    padding: 1.5rem;
+    background: var(--dest-cream-light);
+    border: 2px solid var(--dest-indigo-dark);
+    border-radius: 6px;
+    box-shadow: 5px 5px 0 rgba(40,43,74,.13);
+}
+.destinos-filter-heading, .destinos-results-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.destinos-filter-heading { margin-bottom: 1.2rem; }
+.destinos-filter-heading h3, .destinos-results-heading h3 {
+    margin: .25rem 0 0;
+    color: var(--dest-indigo);
+    font-size: 1.25rem;
+    font-weight: 950;
+}
+.destinos-filter-heading h3 i { margin-right: .4rem; color: var(--dest-coral); }
+.destinos-clear-link, .destinos-footer-action a {
+    color: var(--dest-indigo);
+    font-size: .78rem;
+    font-weight: 900;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.destinos-filter-form {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+}
+.destinos-filter-field { min-width: 0; }
+.destinos-filter-search { grid-column: span 2; }
+.destinos-filter-field label {
+    display: block;
+    margin-bottom: .4rem;
+    color: var(--dest-indigo);
+    font-size: .75rem;
+    font-weight: 900;
+}
+.destinos-filter-field select, .destinos-filter-field input {
+    width: 100%;
+    min-height: 44px;
+    padding: .65rem .8rem;
+    background: #fff;
+    color: var(--dest-indigo-dark);
+    border: 1.5px solid rgba(40,43,74,.35);
     border-radius: 4px;
-    box-shadow: 2px 2px 0 var(--accent-primary);
-    font-family: var(--dest-font-mono);
-    font-size: .7rem !important;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-
-/* Estado sin resultados (Empty State) */
-.container.py-4 .card.shadow-lg .row .col-12.text-center.py-5 i.fa-folder-open {
-    color: var(--accent-tertiary) !important;
-    text-shadow: 2px 2px 0 var(--midnight-dark);
-}
-
-.container.py-4 .card.shadow-lg .row .col-12.text-center.py-5 p.text-muted {
-    color: var(--midnight-muted) !important;
-    font-family: var(--dest-font-mono);
     font-size: .85rem;
-    letter-spacing: .05em;
-    text-transform: uppercase;
 }
-
-
-/* ==========================================================================
-   3) BOTÓN INFERIOR "VOLVER AL INICIO"
-   ========================================================================== */
-.container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn {
+.destinos-filter-field select:focus, .destinos-filter-field input:focus {
+    border-color: var(--dest-coral);
+    outline: 2px solid rgba(217,130,91,.2);
+}
+.destinos-input-wrap { position: relative; }
+.destinos-input-wrap i {
+    position: absolute;
+    top: 50%;
+    left: .85rem;
+    color: var(--dest-muted);
+    transform: translateY(-50%);
+}
+.destinos-input-wrap input { padding-left: 2.35rem; }
+.destinos-filter-actions { display: flex; align-items: end; }
+.destinos-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: .5rem;
-    min-height: 46px;
-    padding: .6rem 1.5rem !important;
-    background-color: var(--midnight-indigo) !important;
-    color: var(--vanilla-cream) !important;
-    border: 2px solid var(--midnight-dark) !important;
-    border-radius: var(--dest-radius) !important;      /* anula .rounded-pill */
-    box-shadow: 4px 4px 0 var(--midnight-dark);
-    font-family: var(--dest-font-mono);
-    font-size: .85rem;
-    letter-spacing: .04em;
+    gap: .55rem;
+    min-height: 44px;
+    padding: .65rem 1rem;
+    background: var(--dest-coral);
+    color: var(--dest-indigo-dark) !important;
+    border: 2px solid var(--dest-indigo-dark);
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 var(--dest-indigo-dark);
+    font-size: .78rem;
+    font-weight: 950;
+    text-decoration: none !important;
     text-transform: uppercase;
-    transition: transform var(--dest-speed) var(--dest-ease),
-    box-shadow var(--dest-speed) var(--dest-ease),
-    background-color var(--dest-speed) ease;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease;
 }
+.destinos-button:hover { transform: translate(-2px,-2px); box-shadow: 5px 5px 0 var(--dest-indigo-dark); }
 
-.container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn i {
-    margin: 0 !important;
+.destinos-results-heading { margin: 2.3rem 0 1rem; }
+.destinos-results-heading h3 { font-size: 1.55rem; }
+.destinos-results-count {
+    padding: .5rem .7rem;
+    background: var(--dest-cream);
+    color: var(--dest-indigo);
+    border: 1px solid var(--dest-line);
+    font-family: var(--dest-mono);
+    font-size: .7rem;
+    font-weight: 800;
 }
-
-.container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn:hover {
-    background-color: var(--midnight-light) !important;
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 var(--accent-primary);
+.destinos-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
 }
-
-.container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--midnight-dark);
+.destinos-card {
+    min-width: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 2px solid var(--dest-indigo-dark);
+    border-radius: 6px;
+    box-shadow: 5px 5px 0 rgba(40,43,74,.14);
+    transition: transform .18s ease, box-shadow .18s ease;
 }
-
-.container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn:focus-visible {
-    outline: 3px solid var(--accent-primary);
-    outline-offset: 3px;
+.destinos-card:hover { transform: translate(-3px,-3px); box-shadow: 8px 8px 0 var(--dest-coral); }
+.destinos-card-image { position: relative; height: 205px; overflow: hidden; background: var(--dest-cream); border-bottom: 2px solid var(--dest-indigo-dark); }
+.destinos-card-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.destinos-card-tag {
+    position: absolute;
+    right: .75rem;
+    bottom: .75rem;
+    padding: .4rem .6rem;
+    background: var(--dest-gold);
+    color: var(--dest-indigo-dark);
+    border: 1px solid var(--dest-indigo-dark);
+    font-family: var(--dest-mono);
+    font-size: .62rem;
+    font-weight: 900;
+    text-transform: uppercase;
 }
-
-
-/* ==========================================================================
-   4) ANIMACIÓN ESCALONADA DE LAS TARJETAS (GRID)
-   ========================================================================== */
-.container.py-4 .card.shadow-lg .row > .col-md-4 {
-    animation: dest-card .3s var(--dest-ease) both;
+.destinos-card-body { display: flex; flex-direction: column; min-height: 225px; padding: 1.2rem; }
+.destinos-card-business {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: #92553E;
+    font-size: .73rem;
+    font-weight: 900;
+    line-height: 1.4;
 }
-
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(1) { animation-delay: .03s; }
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(2) { animation-delay: .07s; }
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(3) { animation-delay: .11s; }
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(4) { animation-delay: .15s; }
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(5) { animation-delay: .19s; }
-.container.py-4 .card.shadow-lg .row > .col-md-4:nth-child(6) { animation-delay: .23s; }
-
-@keyframes dest-card {
-    from { opacity: 0; transform: translateY(12px); }
-    to   { opacity: 1; transform: translateY(0); }
+.destinos-card h4 { margin: .55rem 0 .8rem; color: var(--dest-indigo); font-size: 1.18rem; font-weight: 950; line-height: 1.25; }
+.destinos-card-location { display: flex; align-items: flex-start; gap: .55rem; color: var(--dest-muted); font-size: .83rem; font-weight: 750; line-height: 1.5; }
+.destinos-card-location i { margin-top: .15rem; color: var(--dest-coral); }
+.destinos-card-zone {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    align-self: flex-start;
+    margin-top: .75rem;
+    padding: .35rem .55rem;
+    background: rgba(141,170,145,.2);
+    color: #405D48;
+    border: 1px solid rgba(64,93,72,.3);
+    font-size: .72rem;
+    font-weight: 850;
 }
-
-
-/* ==========================================================================
-   5) RESPONSIVE DESIGN
-   ========================================================================== */
-@media (max-width: 575.98px) {
-    .container.py-4 .card.shadow-lg {
-        box-shadow: 6px 6px 0 var(--accent-primary) !important;
-        padding: 1rem !important;
-    }
-    .container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn {
-        width: 100%;
-    }
+.destinos-card-address {
+    margin: auto 0 0;
+    padding-top: .9rem;
+    color: var(--dest-muted);
+    border-top: 1px dashed var(--dest-line);
+    font-size: .78rem;
+    line-height: 1.55;
 }
+.destinos-empty {
+    grid-column: 1 / -1;
+    padding: 3rem 1.5rem;
+    background: var(--dest-cream-light);
+    border: 2px dashed var(--dest-indigo-soft);
+    text-align: center;
+}
+.destinos-empty > i { color: var(--dest-gold); font-size: 2.6rem; }
+.destinos-empty h4 { margin: .8rem 0 .4rem; color: var(--dest-indigo); font-weight: 950; }
+.destinos-empty p { max-width: 550px; margin: 0 auto 1.2rem; color: var(--dest-muted); line-height: 1.6; }
+.destinos-pagination { display: flex; justify-content: center; margin-top: 2rem; }
+.destinos-pagination nav { width: 100%; }
+.destinos-pagination .pagination { justify-content: center; flex-wrap: wrap; gap: .25rem; }
+.destinos-pagination .page-link { color: var(--dest-indigo); border: 1px solid var(--dest-line); border-radius: 4px !important; }
+.destinos-pagination .page-item.active .page-link { background: var(--dest-indigo); border-color: var(--dest-indigo); color: var(--dest-cream-light); }
+.destinos-footer-action { margin-top: 2.2rem; padding-top: 1.2rem; border-top: 1px solid var(--dest-line); text-align: center; }
+.destinos-footer-action a { display: inline-flex; align-items: center; gap: .5rem; }
 
-
-/* ==========================================================================
-   6) ACCESIBILIDAD: MOVIMIENTO REDUCIDO
-   ========================================================================== */
+@media (max-width: 1050px) {
+    .destinos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .destinos-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+    .destinos-hero { grid-template-columns: auto minmax(0, 1fr); }
+    .destinos-hero-count { grid-column: 1 / -1; justify-self: start; }
+    .destinos-grid { grid-template-columns: 1fr; }
+    .destinos-card-body { min-height: 0; }
+}
+@media (max-width: 480px) {
+    .destinos-hero { grid-template-columns: 1fr; }
+    .destinos-hero-icon { width: 55px; height: 55px; }
+    .destinos-filter-panel { padding: 1rem; }
+    .destinos-filter-heading { align-items: flex-start; flex-direction: column; }
+    .destinos-filter-form { grid-template-columns: 1fr; }
+    .destinos-filter-search { grid-column: auto; }
+    .destinos-filter-actions .destinos-button { width: 100%; }
+    .destinos-results-heading { align-items: flex-start; flex-direction: column; }
+}
 @media (prefers-reduced-motion: reduce) {
-    .container.py-4 .card.shadow-lg,
-    .container.py-4 .card.shadow-lg .row > .col-md-4 {
-        animation: none;
-    }
-    .container.py-4 .card.shadow-lg .row .col-md-4 > .card.border-dark,
-    .container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn {
-        transition: none !important;
-    }
-    .container.py-4 .card.shadow-lg .row .col-md-4 > .card.border-dark:hover,
-    .container.py-4 .card.shadow-lg > .text-center.mt-4 a.btn:hover {
-        transform: none;
-    }
-    .container.py-4 .card.shadow-lg > .text-center.mb-4 i.fa-map-marked-alt {
-        transform: none;
-    }
+    .destinos-card, .destinos-button { transition: none; }
+    .destinos-card:hover, .destinos-button:hover { transform: none; }
 }
