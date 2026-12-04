@@ -84,15 +84,15 @@
                         <th>Origen</th>
                         <th>Fecha de recepción</th>
                         <th>Contraentrega</th>
-                        <th class="text-nowrap">Total a cobrar</th>
+                        <th class="text-nowrap">Cobro al destinatario</th>
                         <th class="text-center">Acción</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($encomiendas as $encomienda)
                         @php
-                            $transaccionInicial = $encomienda->transaccionesPaquete->first();
-                            $montoCobrar = $transaccionInicial ? (float) $transaccionInicial->monto : null;
+                            $desglose = $encomienda->desglose_financiero_entrega;
+                            $montoCobrar = $desglose['monto_cobrar'] ?? null;
                             $perfilRemitente = optional($encomienda->remitente)->perfil;
                             $nombreRemitente = trim(
                                 ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
@@ -157,8 +157,8 @@
         {{-- Los modales se mantienen fuera de la tabla para conservar una estructura HTML válida. --}}
         @foreach($encomiendas as $encomienda)
             @php
-                $transaccionInicial = $encomienda->transaccionesPaquete->first();
-                $montoCobrar = $transaccionInicial ? (float) $transaccionInicial->monto : null;
+                $desglose = $encomienda->desglose_financiero_entrega;
+                $montoCobrar = $desglose['monto_cobrar'] ?? null;
                 $perfilRemitente = optional($encomienda->remitente)->perfil;
                 $nombreRemitente = trim(
                     ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
@@ -232,12 +232,38 @@
                                 <div class="col-12"><hr></div>
                                 <div class="col-12">
                                     <div class="p-3 bg-white border rounded">
-                                        <small class="text-muted text-uppercase font-weight-bold d-block">Importe que debe cobrar</small>
-                                        @if($montoCobrar !== null)
-                                            <h3 class="font-weight-bold text-success mb-0">US$ {{ number_format($montoCobrar, 2) }}</h3>
-                                            <small class="text-muted">
-                                                Importe tomado del registro inicial de la encomienda. El desglose de cobros se incorporará en la siguiente tarea.
-                                            </small>
+                                        <h6 class="font-weight-bold text-uppercase text-secondary mb-3">Desglose del cobro al destinatario</h6>
+                                        @if($desglose)
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span>Tarifa de destino</span>
+                                                <strong>US$ {{ number_format($desglose['tarifa_destinatario'], 2) }}</strong>
+                                            </div>
+                                            @if($encomienda->es_pago_contraentrega)
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span>Valor del producto contraentrega</span>
+                                                    <strong>US$ {{ number_format($desglose['valor_contraentrega'], 2) }}</strong>
+                                                </div>
+                                            @endif
+                                            <hr>
+                                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                                <strong>Total que debe entregar el destinatario</strong>
+                                                <h3 class="font-weight-bold text-success mb-0">US$ {{ number_format($montoCobrar, 2) }}</h3>
+                                            </div>
+                                            <div class="small text-muted border-top pt-2">
+                                                <div class="d-flex justify-content-between mb-1">
+                                                    <span>Tarifa inicial pagada por el remitente</span>
+                                                    <strong>US$ {{ number_format($desglose['tarifa_remitente'], 2) }}</strong>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-1">
+                                                    <span>Comisión que corresponde a esta sucursal</span>
+                                                    <strong>US$ {{ number_format($desglose['comision_sucursal'], 2) }}</strong>
+                                                </div>
+                                                <div class="d-flex justify-content-between">
+                                                    <span>Base de futura remuneración del remitente</span>
+                                                    <strong>US$ {{ number_format($desglose['remuneracion_remitente'], 2) }}</strong>
+                                                </div>
+                                                <small class="d-block mt-2">La remuneración solo queda preparada como dato. No se está realizando ningún pago al remitente.</small>
+                                            </div>
                                         @else
                                             <p class="text-danger mb-0">
                                                 No existe una transacción inicial para esta encomienda. No se puede confirmar la entrega hasta revisar su registro.
