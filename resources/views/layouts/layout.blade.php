@@ -169,9 +169,9 @@
                     @if(Auth::check() && Auth::user()->id_rol == 1)
                     {{-- Dashboard --}}
                     <li class="nav-item" id="sidebar-item-dashboard">
-                        <a href="{{ route('home') }}" id="sidebar-link-dashboard" title="Dashboard"
-                           class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}"
-                           aria-current="{{ request()->routeIs('home') ? 'page' : 'false' }}">
+                        <a href="{{ route('admin.dashboard') }}" id="sidebar-link-dashboard" title="Dashboard"
+                           class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
+                           aria-current="{{ request()->routeIs('admin.dashboard') ? 'page' : 'false' }}">
                             <i class="nav-icon fas fa-tachometer-alt" id="sidebar-icon-dashboard" aria-hidden="true"></i>
                             <p id="sidebar-label-dashboard">Dashboard</p>
                         </a>

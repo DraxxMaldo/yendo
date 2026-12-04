@@ -22,6 +22,7 @@ use App\Http\Controllers\ClienteEncomiendaController;
 use App\Http\Controllers\EntregaEncomiendaController;
 use App\Http\Controllers\DevolucionRemitenteController;
 use App\Http\Controllers\RemuneracionRemitenteController;
+use App\Http\Controllers\DashboardAdminController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
@@ -78,6 +79,18 @@ Route::middleware(['auth'])->group(function () {
 // 3. RUTAS EXCLUSIVAS PARA ADMINISTRADORES ($roles[0])
 // ==========================================
 Route::middleware(['auth', "rol:{$roles[0]}"])->group(function () {
+
+    // Dashboard y exportaciones de datos, exclusivos para Admin.
+    Route::get('/admin/dashboard', [DashboardAdminController::class, 'index'])->name('admin.dashboard');
+    Route::prefix('/admin/dashboard/exportar')->name('admin.dashboard.csv.')->group(function () {
+        Route::get('/encomiendas', [DashboardAdminController::class, 'exportarEncomiendas'])->name('encomiendas');
+        Route::get('/movimientos', [DashboardAdminController::class, 'exportarMovimientos'])->name('movimientos');
+        Route::get('/remuneraciones', [DashboardAdminController::class, 'exportarRemuneraciones'])->name('remuneraciones');
+        Route::get('/viajes', [DashboardAdminController::class, 'exportarViajes'])->name('viajes');
+        Route::get('/sucursales', [DashboardAdminController::class, 'exportarSucursales'])->name('sucursales');
+        Route::get('/detalle-viajes', [DashboardAdminController::class, 'exportarDetalleViajes'])->name('detalle_viajes');
+        Route::get('/usuarios', [DashboardAdminController::class, 'exportarUsuarios'])->name('usuarios');
+    });
 
     // --- Módulo de Usuarios ---
     Route::prefix('usuarios')->name('usuarios.')->group(function () {
