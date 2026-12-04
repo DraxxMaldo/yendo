@@ -74,6 +74,11 @@ class TransaccionPaquete extends Model
         return $this->belongsTo(UsuarioCredencial::class, 'id_usuario_cajero', 'id_usuario');
     }
 
+    public function detalleRemuneracion()
+    {
+        return $this->hasOne(DetalleRemuneracionRemitente::class, 'id_transaccion_origen', 'id_transaccion');
+    }
+
     // LECTURA
     public static function mostrarTodos(): Collection
     {
