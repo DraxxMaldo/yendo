@@ -245,6 +245,7 @@ class RemuneracionRemitenteController extends Controller
         $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $claveCodigo = $claveBase . ':codigo';
 
+        Cache::forget($claveBase . ':autorizacion');
         Cache::put($claveCodigo, [
             'hash' => Hash::make($codigo),
             'huella' => $contexto['huella'],
@@ -447,8 +448,10 @@ class RemuneracionRemitenteController extends Controller
 
     private function claveVerificacionLote(int $idRemitente, int $idCajero, int $idEstablecimiento): string
     {
+        // Una sola verificación activa por cajero y sucursal: cualquier cambio de remitente
+        // o selección reemplaza/invalida el código anterior.
         return 'remuneracion-remitente:verificacion:'
-            . $idRemitente . ':' . $idCajero . ':' . $idEstablecimiento;
+            . $idCajero . ':' . $idEstablecimiento;
     }
 
     private function enmascararCorreoRemitente(string $correo): string
