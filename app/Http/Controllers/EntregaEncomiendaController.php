@@ -41,7 +41,7 @@ class EntregaEncomiendaController extends Controller
 
         // La encomienda debe tener como último movimiento una recepción física
         // en la misma sucursal que tiene asignada el cajero.
-        $encomiendas = Encomienda::query()
+        $consultaBase = Encomienda::query()
             ->join('historial_movimientos as movimiento_actual', function ($join) {
                 $join->on('movimiento_actual.id_encomienda', '=', 'encomiendas.id_encomienda')
                     ->whereRaw("
@@ -84,14 +84,41 @@ class EntregaEncomiendaController extends Controller
             });
 
         if ($buscar !== '') {
-            $encomiendas->where('encomiendas.codigo_rastreo', 'like', "%{$buscar}%");
+            $consultaBase->where('encomiendas.codigo_rastreo', 'like', "%{$buscar}%");
         }
 
-        $encomiendas = $encomiendas
+        // Las pendientes de retiro no incluyen las que ya tienen una devolución iniciada.
+        $encomiendas = (clone $consultaBase)
+            ->whereNull('encomiendas.fecha_devolucion_iniciada')
             ->orderByDesc('movimiento_actual.fecha_hora')
             ->orderByDesc('encomiendas.fecha_ingreso')
             ->paginate(10)
             ->withQueryString();
+
+        // Se muestran por separado las devoluciones iniciadas que todavía esperan traslado.
+        $devolucionesIniciadas = (clone $consultaBase)
+            ->whereNotNull('encomiendas.fecha_devolucion_iniciada')
+            ->with('usuarioInicioDevolucion.perfil')
+            ->orderByDesc('encomiendas.fecha_devolucion_iniciada')
+            ->get();
+
+        $hoy = Carbon::now('America/El_Salvador')->startOfDay();
+
+        foreach ($encomiendas as $encomienda) {
+            $encomienda->setAttribute(
+                'dias_en_sucursal',
+                max(0, (int) Carbon::parse($encomienda->fecha_recepcion_destino)
+                    ->startOfDay()->diffInDays($hoy))
+            );
+        }
+
+        foreach ($devolucionesIniciadas as $devolucion) {
+            $devolucion->setAttribute(
+                'dias_en_sucursal',
+                max(0, (int) Carbon::parse($devolucion->fecha_recepcion_destino)
+                    ->startOfDay()->diffInDays($hoy))
+            );
+        }
 
         // Preparar el desglose que verá caja. En encomiendas antiguas se conserva
         // el importe histórico y se deriva la tarifa solo para mostrar el cobro esperado.
@@ -134,9 +161,109 @@ class EntregaEncomiendaController extends Controller
 
         return view('menu.cajero.entregas.index', compact(
             'encomiendas',
+            'devolucionesIniciadas',
             'establecimiento',
             'buscar'
         ));
+    }
+
+    /**
+     * Inicia manualmente la devolución de una encomienda pendiente de retiro.
+     * La encomienda permanece en la sucursal y no se agrega un movimiento público.
+     */
+    public function iniciarDevolucion(Request $request, int $id)
+    {
+        $datos = $request->validate([
+            'confirmacion_devolucion' => ['required', 'accepted'],
+            'fecha_dispositivo' => ['nullable', 'date'],
+        ], [
+            'confirmacion_devolucion.accepted' => 'Debes confirmar que deseas iniciar la devolución.',
+        ]);
+
+        $fechaHoraInicio = $this->obtenerFechaHoraEntrega(
+            $datos['fecha_dispositivo'] ?? null
+        );
+
+        if (!$fechaHoraInicio) {
+            return back()
+                ->withErrors([
+                    'devolucion' => 'No fue posible obtener una fecha y hora válida desde internet ni desde el dispositivo. Comprueba el reloj e inténtalo nuevamente.',
+                ])
+                ->withInput();
+        }
+
+        DB::transaction(function () use ($id, $fechaHoraInicio) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', Auth::id())
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'devolucion' => 'Tu usuario no tiene una sucursal asignada.',
+                ]);
+            }
+
+            $encomienda = Encomienda::where('id_encomienda', $id)
+                ->where('id_establecimiento_destino', $empleadoSucursal->id_establecimiento)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$encomienda) {
+                abort(404, 'La encomienda no existe o no pertenece a tu sucursal.');
+            }
+
+            if ($encomienda->fecha_entrega_destinatario !== null) {
+                throw ValidationException::withMessages([
+                    'devolucion' => 'Esta encomienda ya fue entregada al destinatario y no puede devolverse por este flujo.',
+                ]);
+            }
+
+            if ($encomienda->fecha_devolucion_iniciada !== null) {
+                throw ValidationException::withMessages([
+                    'devolucion' => 'La devolución de esta encomienda ya fue iniciada.',
+                ]);
+            }
+
+            $ultimoMovimiento = HistorialMovimiento::where('id_encomienda', $encomienda->id_encomienda)
+                ->orderByDesc('fecha_hora')
+                ->orderByDesc('id_movimiento')
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$ultimoMovimiento
+                || $ultimoMovimiento->estado_fisico !== 'Ingresado'
+                || (int) $ultimoMovimiento->id_establecimiento_actual !== (int) $empleadoSucursal->id_establecimiento
+            ) {
+                throw ValidationException::withMessages([
+                    'devolucion' => 'La encomienda ya no se encuentra físicamente disponible en tu sucursal.',
+                ]);
+            }
+
+            $reservadoEnViaje = DetalleViajeEncomienda::where('id_encomienda', $encomienda->id_encomienda)
+                ->whereHas('viaje', function ($query) {
+                    $query->whereIn('estado_viaje', ['Programado', 'En Curso']);
+                })
+                ->where(function ($recepcionQuery) {
+                    $recepcionQuery->whereNull('detalle_viaje_encomiendas.estado_recepcion')
+                        ->orWhereNotIn('detalle_viaje_encomiendas.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                })
+                ->exists();
+
+            if ($reservadoEnViaje) {
+                throw ValidationException::withMessages([
+                    'devolucion' => 'La encomienda está reservada en un viaje activo y no puede iniciar una devolución desde esta pantalla.',
+                ]);
+            }
+
+            $encomienda->fecha_devolucion_iniciada = $fechaHoraInicio;
+            $encomienda->id_usuario_devolucion_iniciada = Auth::id();
+            $encomienda->save();
+        });
+
+        return redirect()
+            ->route('entregas.index')
+            ->with('success', 'La devolución fue iniciada. La encomienda permanece en esta sucursal y ya no puede entregarse al destinatario.');
     }
 
     /**
@@ -191,6 +318,12 @@ class EntregaEncomiendaController extends Controller
             if ($encomienda->fecha_entrega_destinatario !== null) {
                 throw ValidationException::withMessages([
                     'entrega' => 'Esta encomienda ya fue entregada al destinatario.',
+                ]);
+            }
+
+            if ($encomienda->fecha_devolucion_iniciada !== null) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'Esta encomienda tiene una devolución iniciada y ya no puede entregarse al destinatario.',
                 ]);
             }
 

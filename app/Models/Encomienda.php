@@ -25,6 +25,8 @@ class Encomienda extends Model
         'fecha_ingreso',
         'fecha_entrega_destinatario',
         'id_usuario_entrega_destinatario',
+        'fecha_devolucion_iniciada',
+        'id_usuario_devolucion_iniciada',
     ];
 
     protected $casts = [
@@ -38,6 +40,8 @@ class Encomienda extends Model
         'fecha_ingreso' => 'datetime',
         'fecha_entrega_destinatario' => 'datetime',
         'id_usuario_entrega_destinatario' => 'integer',
+        'fecha_devolucion_iniciada' => 'datetime',
+        'id_usuario_devolucion_iniciada' => 'integer',
     ];
 
     public static function validaciones($id = null): array
@@ -106,6 +110,15 @@ class Encomienda extends Model
         return $this->belongsTo(
             UsuarioCredencial::class,
             'id_usuario_entrega_destinatario',
+            'id_usuario'
+        );
+    }
+
+    public function usuarioInicioDevolucion()
+    {
+        return $this->belongsTo(
+            UsuarioCredencial::class,
+            'id_usuario_devolucion_iniciada',
             'id_usuario'
         );
     }
