@@ -11,6 +11,7 @@ use App\Models\IncidenciaRecepcion;
 use App\Models\ManifiestoViaje;
 use App\Models\UsuarioCredencial;
 use App\Mail\EncomiendaEnTransitoMail;
+use App\Mail\EncomiendaRecibidaMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -691,7 +692,7 @@ class LogisticaController extends Controller
         $usuario = Auth::user();
         $codigoRastreo = trim($datos['codigo_rastreo']);
 
-        DB::transaction(function () use ($id, $datos, $fechaHoraRecepcion, $usuario, $codigoRastreo) {
+        $datosNotificacion = DB::transaction(function () use ($id, $datos, $fechaHoraRecepcion, $usuario, $codigoRastreo) {
             $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
                 ->lockForUpdate()
                 ->first();
@@ -790,11 +791,64 @@ class LogisticaController extends Controller
                     'fecha_hora' => $fechaHoraRecepcion->copy(),
                 ]);
             }
+
+            // Se prepara la información del correo dentro de la transacción,
+            // pero el envío se realiza únicamente después de confirmar los cambios.
+            $encomienda->load('remitente.perfil');
+            $viaje->load('sucursalDestino');
+
+            return [
+                'remitente' => $encomienda->remitente,
+                'codigo_rastreo' => $encomienda->codigo_rastreo,
+                'sucursal_destino' => $viaje->sucursalDestino->nombre ?? 'sucursal destino',
+                'fecha_recepcion' => $fechaHoraRecepcion->copy(),
+                'estado_recepcion' => $datos['estado_recepcion'],
+                'observaciones' => $datos['observaciones_recepcion'] ?? null,
+            ];
         });
 
-        return redirect()
+        $remitente = $datosNotificacion['remitente'];
+        $perfilRemitente = $remitente ? $remitente->perfil : null;
+        $nombreRemitente = trim(
+            ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+        );
+        $correoRemitente = trim((string) ($remitente->correo_electronico ?? ''));
+        $falloNotificacion = false;
+
+        if (!filter_var($correoRemitente, FILTER_VALIDATE_EMAIL)) {
+            $falloNotificacion = true;
+            logger()->warning('No se envió el correo de recepción porque el remitente no tiene un correo válido.', [
+                'codigo_rastreo' => $codigoRastreo,
+                'id_viaje' => $id,
+            ]);
+        } else {
+            try {
+                Mail::to($correoRemitente)->send(new EncomiendaRecibidaMail(
+                    $nombreRemitente !== '' ? $nombreRemitente : 'Cliente',
+                    $datosNotificacion['codigo_rastreo'],
+                    $datosNotificacion['sucursal_destino'],
+                    $datosNotificacion['fecha_recepcion'],
+                    $datosNotificacion['estado_recepcion'] === 'Recibido con daño',
+                    $datosNotificacion['observaciones']
+                ));
+            } catch (\Throwable $e) {
+                $falloNotificacion = true;
+                report($e);
+            }
+        }
+
+        $respuesta = redirect()
             ->route('logistica.viajes.entrantes.show', $id)
             ->with('success', "El paquete {$codigoRastreo} fue registrado correctamente como {$datos['estado_recepcion']}.");
+
+        if ($falloNotificacion) {
+            $respuesta->with(
+                'warning',
+                'La recepción quedó registrada, pero no fue posible enviar el correo al remitente. Revisa la dirección y la configuración del correo.'
+            );
+        }
+
+        return $respuesta;
     }
 
     /**
