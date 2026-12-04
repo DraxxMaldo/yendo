@@ -15,9 +15,9 @@
         <!-- Cabecera -->
         <div class="d-flex flex-column mb-4">
             <h2 class="fw-bold" style="color: var(--midnight-indigo);">
-                <i class="fas fa-id-card mr-2" style="color: var(--accent-primary);"></i> Historial de Paquetes Ingresados por Mí
+                <i class="fas fa-id-card mr-2" style="color: var(--accent-primary);"></i> Historial de Transacciones de Caja
             </h2>
-            <p class="text-muted mb-0">Trazabilidad de las transacciones y encomiendas registradas bajo tu usuario de caja.</p>
+            <p class="text-muted mb-0">Consulta los cobros que registraste al remitente o al destinatario.</p>
         </div>
 
         <!-- TARJETA DE FILTROS PERSONALES -->
@@ -77,8 +77,8 @@
                             <i class="fas fa-boxes fa-2x"></i>
                         </div>
                         <div>
-                            <span class="text-muted small text-uppercase fw-bold d-block">Paquetes Mostrados / Filtrados</span>
-                            <h3 class="fw-bold text-dark mb-0">{{ $transacciones->total() }} <span class="fs-6 text-muted font-weight-normal">paquete(s)</span></h3>
+                            <span class="text-muted small text-uppercase fw-bold d-block">Transacciones Mostradas / Filtradas</span>
+                            <h3 class="fw-bold text-dark mb-0">{{ $transacciones->total() }} <span class="fs-6 text-muted font-weight-normal">transacción(es)</span></h3>
                         </div>
                     </div>
                     <div class="text-right pr-3">
@@ -321,8 +321,8 @@
                 <div class="col-12">
                     <div class="card border-0 shadow-sm p-5 text-center bg-white" style="border-radius: 10px;">
                         <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
-                        <h5 class="fw-bold text-secondary">No has registrado paquetes</h5>
-                        <p class="text-muted small mb-0">Aún no hay transacciones asociadas a tu usuario de caja con los filtros seleccionados.</p>
+                        <h5 class="fw-bold text-secondary">No has registrado transacciones</h5>
+                        <p class="text-muted small mb-0">Aún no hay cobros asociados a tu usuario de caja con los filtros seleccionados.</p>
                     </div>
                 </div>
             @endforelse
