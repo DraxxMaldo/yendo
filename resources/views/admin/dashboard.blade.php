@@ -37,7 +37,7 @@
 <div class="admin-dashboard">
     <div class="dashboard-intro">
         <div><div class="dashboard-kicker">Centro de control · Yendo</div><h2 class="dashboard-heading">Resumen general de operaciones</h2><p class="dashboard-subtitle">Indicadores construidos con los registros actuales del sistema.</p></div>
-        <span class="dashboard-live"><i class="fas fa-circle"></i> Datos en tiempo real</span>
+        <span class="dashboard-live"><i class="fas fa-circle"></i> Datos actualizados al cargar</span>
     </div>
     <div class="row">
         <div class="col-12 col-sm-6 col-xl-3 mb-3"><div class="metric-card metric-blue"><div class="card-body"><span class="metric-label">Encomiendas registradas</span><div class="metric-value">{{ number_format($totalEncomiendas) }}</div><div class="metric-note">{{ number_format($encomiendasMes) }} registradas este mes</div><span class="metric-icon"><i class="fas fa-box"></i></span></div></div></div>
