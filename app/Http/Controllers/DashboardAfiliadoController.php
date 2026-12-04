@@ -394,6 +394,47 @@ class DashboardAfiliadoController extends Controller
         });
     }
 
+    public function exportarDetalleViajes(Request $request)
+    {
+        [$ids, $filtros] = $this->obtenerFiltrosExportacion($request);
+        return $this->csv('detalle_viajes_empresa.csv', [
+            'ID viaje', 'Código de rastreo', 'Resultado de entrega',
+            'Estado de recepción', 'Fecha de recepción', 'Correo de logística receptor',
+            'Observaciones de recepción', 'Sucursal origen', 'Sucursal destino',
+        ], function ($salida) use ($ids, $filtros) {
+            $viajes = $this->consultaViajes($ids, $filtros)->select('manifiestos_viaje.id_viaje');
+            DB::table('detalle_viaje_encomiendas')
+                ->join('manifiestos_viaje', 'manifiestos_viaje.id_viaje', '=', 'detalle_viaje_encomiendas.id_viaje')
+                ->join('encomiendas', 'encomiendas.id_encomienda', '=', 'detalle_viaje_encomiendas.id_encomienda')
+                ->leftJoin('usuarios_credenciales as receptor', 'receptor.id_usuario', '=', 'detalle_viaje_encomiendas.id_usuario_logistica_recepcion')
+                ->leftJoin('establecimientos as origen', 'origen.id_establecimiento', '=', 'manifiestos_viaje.id_establecimiento_origen')
+                ->leftJoin('establecimientos as destino', 'destino.id_establecimiento', '=', 'manifiestos_viaje.id_establecimiento_destino')
+                ->whereIn('manifiestos_viaje.id_viaje', $viajes)
+                ->when($filtros['buscar'] !== '', function ($query) use ($filtros) {
+                    $query->where('encomiendas.codigo_rastreo', 'like', '%' . $filtros['buscar'] . '%');
+                })
+                ->select([
+                    'manifiestos_viaje.id_viaje',
+                    'encomiendas.codigo_rastreo',
+                    'detalle_viaje_encomiendas.resultado_entrega',
+                    'detalle_viaje_encomiendas.estado_recepcion',
+                    'detalle_viaje_encomiendas.fecha_recepcion',
+                    'receptor.correo_electronico as correo_receptor',
+                    'detalle_viaje_encomiendas.observaciones_recepcion',
+                    'origen.nombre as sucursal_origen',
+                    'destino.nombre as sucursal_destino',
+                ])
+                ->orderBy('manifiestos_viaje.id_viaje')
+                ->orderBy('encomiendas.codigo_rastreo')
+                ->cursor()
+                ->each(fn ($fila) => $this->filaCsv($salida, [
+                    $fila->id_viaje, $fila->codigo_rastreo, $fila->resultado_entrega,
+                    $fila->estado_recepcion, $fila->fecha_recepcion, $fila->correo_receptor,
+                    $fila->observaciones_recepcion, $fila->sucursal_origen, $fila->sucursal_destino,
+                ]));
+        });
+    }
+
     public function exportarEstablecimientos()
     {
         return $this->csv('establecimientos_empresa.csv', [
