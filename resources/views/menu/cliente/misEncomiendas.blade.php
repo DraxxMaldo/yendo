@@ -106,10 +106,10 @@
                             $claseEstado = 'badge-warning text-dark';
                             $ubicacionActual = 'El movimiento no tiene una sucursal identificada.';
                         }
-                    } elseif ($encomienda->estado_actual === 'Entregado') {
-                        $estadoEtiqueta = 'Entregado';
+                    } elseif (in_array($encomienda->estado_actual, ['Entregado al destinatario', 'Entregado'], true)) {
+                        $estadoEtiqueta = 'Entregado al destinatario';
                         $claseEstado = 'badge-success';
-                        $ubicacionActual = 'El último movimiento registrado indica que fue entregado.';
+                        $ubicacionActual = 'Tu encomienda ya fue entregada al destinatario en ' . $nombreSucursalDestino . '.';
                     } elseif ($encomienda->estado_actual === 'No Retirado') {
                         $estadoEtiqueta = 'No retirado';
                         $claseEstado = 'badge-warning text-dark';
