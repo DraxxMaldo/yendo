@@ -41,9 +41,14 @@ class DashboardAdminController extends Controller
             ->get();
 
         $desde = now()->subMonths(11)->startOfMonth();
+        // SQLite es la conexión predeterminada del proyecto; se conserva compatibilidad con MySQL.
+        $formatoPeriodo = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', fecha_ingreso)"
+            : "DATE_FORMAT(fecha_ingreso, '%Y-%m')";
+
         $registrosMensuales = DB::table('encomiendas')
             ->where('fecha_ingreso', '>=', $desde)
-            ->selectRaw("DATE_FORMAT(fecha_ingreso, '%Y-%m') as periodo, COUNT(*) as total")
+            ->selectRaw("$formatoPeriodo as periodo, COUNT(*) as total")
             ->groupBy('periodo')
             ->orderBy('periodo')
             ->get();
@@ -58,7 +63,7 @@ class DashboardAdminController extends Controller
 
         $remuneracionesMensuales = DB::table('remuneraciones_remitentes')
             ->where('fecha_hora', '>=', $desde)
-            ->selectRaw("DATE_FORMAT(fecha_hora, '%Y-%m') as periodo, SUM(total_remunerado) as total")
+            ->selectRaw(str_replace('fecha_ingreso', 'fecha_hora', "$formatoPeriodo") . " as periodo, SUM(total_remunerado) as total")
             ->groupBy('periodo')
             ->orderBy('periodo')
             ->get();
