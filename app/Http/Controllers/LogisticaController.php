@@ -681,7 +681,7 @@ class LogisticaController extends Controller
                 'detalle_devolucion.estado_recepcion',
             ])
             ->with(['remitente.perfil', 'origen', 'destino'])
-            ->where('movimiento_actual.estado_fisico', 'Ingresado')
+            ->where('movimiento_actual.estado_fisico', 'Devuelto a sucursal de origen')
             ->where('movimiento_actual.id_establecimiento_actual', $establecimiento->id_establecimiento)
             ->where('manifiesto_devolucion.id_establecimiento_destino', $establecimiento->id_establecimiento)
             ->whereColumn('movimiento_actual.fecha_hora', 'detalle_devolucion.fecha_recepcion')
