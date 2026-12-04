@@ -22,7 +22,7 @@
             <div>
                 <h2 class="font-weight-bold mb-1" style="color: var(--midnight-indigo);">
                     <i class="fas fa-clipboard-check mr-2" style="color: var(--accent-primary);"></i>
-                    Recepción del viaje #{{ $viaje->id_viaje }}
+                    {{ $viaje->tipo_viaje === 'Devolucion' ? 'Recepción de devolución' : 'Recepción del viaje' }} #{{ $viaje->id_viaje }}
                 </h2>
                 <p class="text-muted mb-0">
                     Llegada desde <strong>{{ optional($viaje->sucursalOrigen)->nombre ?? 'N/D' }}</strong>
