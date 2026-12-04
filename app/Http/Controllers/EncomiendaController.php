@@ -313,51 +313,7 @@ class EncomiendaController extends Controller
             DB::commit();
 
             // Enviar el correo únicamente después de confirmar el registro en la base de datos.
-            $mensajeExito = '¡Encomienda registrada con éxito! Tarifa inicial cobrada al remitente: ;
-
-            try {
-                Mail::to($correoRemitente)->send(new EncomiendaRegistradaMail(
-                    $nombreRemitente,
-                    $correoRemitente,
-                    $nombreSucursalOrigen,
-                    $fechaHoraRegistro->copy()->setTimezone('America/El_Salvador'),
-                    $encomienda->codigo_rastreo
-                ));
-            } catch (\Throwable $errorCorreo) {
-                report($errorCorreo);
-
-                return redirect()->route('encomiendas.create')
-                    ->with('success', $mensajeExito)
-                    ->with('warning', 'La encomienda fue guardada, pero no se pudo enviar el correo de notificación al remitente.');
-            }
-
-            return redirect()->route('encomiendas.create')
-                ->with('success', $mensajeExito);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-            return back()->withErrors($e->errors())->withInput()->with('error', 'Por favor, corrige los errores en el formulario.');
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            return back()->with('error', 'Error al registrar la encomienda: ' . $e->getMessage())->withInput();
-        }
-    }
-
-    private static function generarCodigoUnico(): string
-    {
-        do {
-            $caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            $codigoAleatorio = '';
-            for ($i = 0; $i < 6; $i++) {
-                $codigoAleatorio .= $caracteres[mt_rand(0, strlen($caracteres) - 1)];
-            }
-            $codigo = 'YND-' . $codigoAleatorio;
-        } while (Encomienda::where('codigo_rastreo', $codigo)->exists());
-
-        return $codigo;
-    }
-}
- . number_format($montoTotalTransaccion, 2);
+            $mensajeExito = '¡Encomienda registrada con éxito! Tarifa inicial cobrada al remitente: $' . number_format($montoTotalTransaccion, 2);
 
             try {
                 Mail::to($correoRemitente)->send(new EncomiendaRegistradaMail(
