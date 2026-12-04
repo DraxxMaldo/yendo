@@ -138,9 +138,8 @@ class EntregaEncomiendaController extends Controller
     }
 
     /**
-     * Confirma que el cajero recibió el importe mostrado y registra quién
-     * entregó físicamente la encomienda y cuándo. El movimiento público y el
-     * desglose financiero se incorporarán en sus tareas correspondientes.
+     * Confirma el cobro al destinatario y la entrega física en una sola
+     * transacción, dejando registrada la base de remuneración futura.
      */
     public function confirmar(Request $request, int $id)
     {
