@@ -47,7 +47,7 @@
                         <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center"
                              style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
                             <div>
-                                <small class="text-uppercase font-weight-bold" style="opacity: .8;">Manifiesto</small>
+                                <small class="text-uppercase font-weight-bold" style="opacity: .8;">{{ $viaje->tipo_viaje === 'Devolucion' ? 'Manifiesto de devolución' : 'Manifiesto normal' }}</small>
                                 <h5 class="font-weight-bold mb-0">
                                     <i class="fas fa-clipboard-list mr-2"></i> Viaje #{{ $viaje->id_viaje }}
                                 </h5>
