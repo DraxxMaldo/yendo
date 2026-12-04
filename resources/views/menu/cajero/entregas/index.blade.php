@@ -314,9 +314,10 @@
                             <hr>
                             <form action="{{ route('entregas.devolucion.iniciar', $encomienda->id_encomienda) }}"
                                   method="POST"
-                                  onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que deseas iniciar la devolución de {{ $encomienda->codigo_rastreo }} a la sucursal {{ optional($encomienda->origen)->nombre ?? 'de origen' }}? Después de confirmar, ya no podrá entregarse al destinatario.');">
+                                  onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que deseas iniciar la devolución? Después de confirmar, ya no podrá entregarse al destinatario.');">
                                 @csrf
                                 <input type="hidden" name="fecha_dispositivo" value="">
+                                <input type="hidden" name="confirmacion_devolucion" value="1">
                                 <div class="d-flex justify-content-between align-items-center flex-wrap">
                                     <p class="text-muted small mb-2 mb-md-0">
                                         La encomienda permanecerá físicamente en {{ $establecimiento->nombre }} hasta que logística la asigne a un viaje.
