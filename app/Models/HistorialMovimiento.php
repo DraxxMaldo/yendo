@@ -36,7 +36,7 @@ class HistorialMovimiento extends Model
                 'required',
                 'string',
                 'max:50',
-                Rule::in(['Ingresado', 'En Tránsito', 'Entregado', 'No Retirado']) // Lista de valores permitidos[cite: 3]
+                Rule::in(['Ingresado', 'En Tránsito', 'Entregado', 'Entregado al destinatario', 'No Retirado']) // Lista de valores permitidos[cite: 3]
             ],
             'id_usuario_gestor' => ['required', 'integer', 'exists:usuarios_credenciales,id_usuario'],
             'id_establecimiento_actual' => ['nullable', 'integer', 'exists:establecimientos,id_establecimiento'],
