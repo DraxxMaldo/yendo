@@ -28,9 +28,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // Actualizar la interfaz visual del total
         totalCobrarVisual.textContent = '$' + totalFinal.toFixed(2);
         if (esContraentrega) {
-            detalleCalculo.textContent = `Tarifa inicial del remitente (${sumaTarifas.toFixed(2)}). El valor contraentrega (${valorDeclarado.toFixed(2)}) se cobrará en destino.`;
+            detalleCalculo.textContent = `Tarifa inicial del remitente ($${sumaTarifas.toFixed(2)}). El valor contraentrega ($${valorDeclarado.toFixed(2)}) se cobrará en destino.`;
         } else {
-            detalleCalculo.textContent = `Tarifa inicial del remitente (${sumaTarifas.toFixed(2)}). En destino se cobrará solo la tarifa de entrega.`;
+            detalleCalculo.textContent = `Tarifa inicial del remitente ($${sumaTarifas.toFixed(2)}). En destino se cobrará solo la tarifa de entrega.`;
         }
 
         // --- CÁLCULO DE VUELTO / CAMBIO ---
