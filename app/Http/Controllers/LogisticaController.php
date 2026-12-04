@@ -68,6 +68,7 @@ class LogisticaController extends Controller
             ->where('movimiento_actual.estado_fisico', 'Ingresado')
             ->where('movimiento_actual.id_establecimiento_actual', $establecimiento->id_establecimiento)
             ->whereNull('encomiendas.fecha_entrega_destinatario')
+            ->whereNull('encomiendas.fecha_devolucion_iniciada')
             // Excluir paquetes reservados en viajes que todavía no han finalizado.
             ->whereNotExists(function ($subQuery) {
                 $subQuery->selectRaw('1')
@@ -300,6 +301,12 @@ class LogisticaController extends Controller
             foreach ($idsPaquetes as $idEncomienda) {
                 $encomienda = $encomiendas->get($idEncomienda);
 
+                if ($encomienda->fecha_devolucion_iniciada !== null) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} tiene una devolución iniciada y solo puede trasladarse mediante un manifiesto de devolución.",
+                    ]);
+                }
+
                 if ($encomienda->fecha_entrega_destinatario !== null) {
                     throw ValidationException::withMessages([
                         'paquetes' => "La encomienda {$encomienda->codigo_rastreo} ya fue entregada al destinatario.",
@@ -375,6 +382,359 @@ class LogisticaController extends Controller
         return redirect()
             ->route('logistica.inventario')
             ->with('success', "Manifiesto #{$manifiesto->id_viaje} creado correctamente con " . count($idsPaquetes) . ' paquete(s).');
+    }
+
+
+    /**
+     * Lista las encomiendas cuya devolución fue iniciada y que siguen físicamente
+     * en la sucursal actual, listas para regresar a su sucursal de origen.
+     */
+    public function devolucionesPendientes()
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $establecimiento = $empleadoSucursal->establecimiento;
+
+        $devoluciones = $this->consultaDevolucionesPendientes(
+            $establecimiento->id_establecimiento
+        )->orderByDesc('encomiendas.fecha_devolucion_iniciada')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('menu.logistica.devolucionesPendientes', compact(
+            'devoluciones',
+            'establecimiento'
+        ));
+    }
+
+    /**
+     * Muestra la selección de paquetes y el repartidor para crear un manifiesto
+     * cuyo origen es la sucursal actual y cuyo destino es el origen original.
+     */
+    public function crearViajeDevolucion(Request $request)
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $sucursalOrigen = $empleadoSucursal->establecimiento;
+
+        if (!$sucursalOrigen->id_usuario) {
+            abort(403, 'No fue posible identificar la empresa propietaria de tu sucursal.');
+        }
+
+        $destinosIds = $this->consultaDevolucionesPendientes(
+            $sucursalOrigen->id_establecimiento
+        )->distinct()->pluck('encomiendas.id_establecimiento_origen');
+
+        $destinos = Establecimiento::where('id_usuario', $sucursalOrigen->id_usuario)
+            ->whereIn('id_establecimiento', $destinosIds)
+            ->orderBy('nombre')
+            ->get();
+
+        $repartidores = UsuarioCredencial::where('id_rol', 6)
+            ->where('estado_cuenta', true)
+            ->whereHas('empleadoSucursal', function ($query) use ($sucursalOrigen) {
+                $query->where('id_establecimiento', $sucursalOrigen->id_establecimiento);
+            })
+            ->with('perfil')
+            ->orderBy('correo_electronico')
+            ->get();
+
+        $destinoId = is_numeric($request->query('destino'))
+            ? (int) $request->query('destino')
+            : null;
+
+        if (!$destinos->contains('id_establecimiento', $destinoId)) {
+            $destinoId = null;
+        }
+
+        $buscar = trim($request->query('buscar', ''));
+        $paquetes = $this->consultaDevolucionesPendientes(
+            $sucursalOrigen->id_establecimiento
+        );
+
+        if ($destinoId) {
+            $paquetes->where('encomiendas.id_establecimiento_origen', $destinoId);
+        } else {
+            $paquetes->whereRaw('1 = 0');
+        }
+
+        if ($buscar !== '') {
+            $paquetes->where(function ($query) use ($buscar) {
+                $query->where('encomiendas.codigo_rastreo', 'like', "%{$buscar}%")
+                    ->orWhereHas('remitente', function ($remitenteQuery) use ($buscar) {
+                        $remitenteQuery->where('correo_electronico', 'like', "%{$buscar}%");
+                    });
+            });
+        }
+
+        $paquetes = $paquetes->orderByDesc('encomiendas.fecha_devolucion_iniciada')->get();
+
+        return view('menu.logistica.crearViajeDevolucion', compact(
+            'sucursalOrigen',
+            'destinos',
+            'destinoId',
+            'repartidores',
+            'paquetes',
+            'buscar'
+        ));
+    }
+
+    /**
+     * Crea el manifiesto y sus detalles de devolución en una sola transacción.
+     */
+    public function storeViajeDevolucion(Request $request)
+    {
+        $datos = $request->validate([
+            'id_establecimiento_destino' => ['required', 'integer'],
+            'id_usuario_repartidor' => ['required', 'integer'],
+            'placa_vehiculo' => ['required', 'string', 'max:20'],
+            'paquetes' => ['required', 'array', 'min:1'],
+            'paquetes.*' => ['required', 'integer', 'distinct', 'min:1'],
+        ], [
+            'id_establecimiento_destino.required' => 'Debes seleccionar la sucursal de origen a la que regresarán los paquetes.',
+            'id_usuario_repartidor.required' => 'Debes seleccionar un repartidor.',
+            'placa_vehiculo.required' => 'La placa del vehículo es obligatoria.',
+            'paquetes.required' => 'Debes seleccionar al menos una devolución.',
+            'paquetes.min' => 'Debes seleccionar al menos una devolución.',
+        ]);
+
+        $usuario = Auth::user();
+        $idsPaquetes = array_values(array_unique(array_map('intval', $datos['paquetes'])));
+
+        $manifiesto = DB::transaction(function () use ($datos, $idsPaquetes, $usuario) {
+            $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$empleadoSucursal) {
+                throw ValidationException::withMessages([
+                    'paquetes' => 'No tienes una sucursal asignada para crear devoluciones.',
+                ]);
+            }
+
+            $sucursalOrigen = Establecimiento::find($empleadoSucursal->id_establecimiento);
+
+            if (!$sucursalOrigen || !$sucursalOrigen->id_usuario) {
+                throw ValidationException::withMessages([
+                    'paquetes' => 'No fue posible identificar tu sucursal y su empresa.',
+                ]);
+            }
+
+            $sucursalDestino = Establecimiento::where(
+                'id_establecimiento',
+                $datos['id_establecimiento_destino']
+            )
+                ->where('id_usuario', $sucursalOrigen->id_usuario)
+                ->where('id_establecimiento', '<>', $sucursalOrigen->id_establecimiento)
+                ->first();
+
+            if (!$sucursalDestino) {
+                throw ValidationException::withMessages([
+                    'id_establecimiento_destino' => 'La sucursal de retorno seleccionada no es válida.',
+                ]);
+            }
+
+            $repartidor = UsuarioCredencial::where('id_usuario', $datos['id_usuario_repartidor'])
+                ->where('id_rol', 6)
+                ->where('estado_cuenta', true)
+                ->lockForUpdate()
+                ->first();
+
+            $asignacionRepartidor = EmpleadoSucursal::where(
+                'id_usuario',
+                $datos['id_usuario_repartidor']
+            )
+                ->where('id_establecimiento', $sucursalOrigen->id_establecimiento)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$repartidor || !$asignacionRepartidor) {
+                throw ValidationException::withMessages([
+                    'id_usuario_repartidor' => 'El repartidor debe tener una cuenta activa y estar asignado a la sucursal que despacha.',
+                ]);
+            }
+
+            $encomiendas = Encomienda::whereIn('id_encomienda', $idsPaquetes)
+                ->orderBy('id_encomienda')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id_encomienda');
+
+            if ($encomiendas->count() !== count($idsPaquetes)) {
+                throw ValidationException::withMessages([
+                    'paquetes' => 'Una o más encomiendas seleccionadas ya no están disponibles.',
+                ]);
+            }
+
+            foreach ($idsPaquetes as $idEncomienda) {
+                $encomienda = $encomiendas->get($idEncomienda);
+
+                if (!$encomienda->fecha_devolucion_iniciada || $encomienda->fecha_entrega_destinatario) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} no tiene una devolución pendiente válida.",
+                    ]);
+                }
+
+                if ((int) $encomienda->id_establecimiento_origen !== (int) $sucursalDestino->id_establecimiento) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} no corresponde a la sucursal de retorno seleccionada.",
+                    ]);
+                }
+
+                $ultimoMovimiento = $encomienda->historialMovimientos()
+                    ->orderByDesc('fecha_hora')
+                    ->orderByDesc('id_movimiento')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (
+                    !$ultimoMovimiento
+                    || $ultimoMovimiento->estado_fisico !== 'Ingresado'
+                    || (int) $ultimoMovimiento->id_establecimiento_actual !== (int) $sucursalOrigen->id_establecimiento
+                ) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} ya no está físicamente en esta sucursal.",
+                    ]);
+                }
+
+                $reservado = DetalleViajeEncomienda::where('id_encomienda', $idEncomienda)
+                    ->whereHas('viaje', function ($query) {
+                        $query->whereIn('estado_viaje', ['Programado', 'En Curso']);
+                    })
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('estado_recepcion')
+                            ->orWhereNotIn('estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    })
+                    ->exists();
+
+                if ($reservado) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} ya está asignada a otro viaje activo.",
+                    ]);
+                }
+            }
+
+            $nuevoManifiesto = ManifiestoViaje::create([
+                'tipo_viaje' => 'Devolucion',
+                'id_usuario_repartidor' => $repartidor->id_usuario,
+                'id_establecimiento_origen' => $sucursalOrigen->id_establecimiento,
+                'id_establecimiento_destino' => $sucursalDestino->id_establecimiento,
+                'id_usuario_logistica_creador' => $usuario->id_usuario,
+                'placa_vehiculo' => $datos['placa_vehiculo'],
+                'fecha_salida' => null,
+                'estado_viaje' => 'Programado',
+            ]);
+
+            foreach ($idsPaquetes as $idEncomienda) {
+                DetalleViajeEncomienda::create([
+                    'id_viaje' => $nuevoManifiesto->id_viaje,
+                    'id_encomienda' => $idEncomienda,
+                    'resultado_entrega' => 'Pendiente',
+                    'estado_recepcion' => 'Pendiente',
+                    'fecha_recepcion' => null,
+                    'id_usuario_logistica_recepcion' => null,
+                    'observaciones_recepcion' => null,
+                ]);
+            }
+
+            return $nuevoManifiesto;
+        });
+
+        return redirect()
+            ->route('logistica.viajes.index')
+            ->with('success', "Manifiesto de devolución #{$manifiesto->id_viaje} creado correctamente con " . count($idsPaquetes) . ' encomienda(s).');
+    }
+
+    /**
+     * Inventario independiente de encomiendas devueltas y recibidas en su sucursal
+     * original, pendientes de ser entregadas al remitente.
+     */
+    public function inventarioDevoluciones()
+    {
+        $empleadoSucursal = $this->obtenerEmpleadoLogistica();
+        $establecimiento = $empleadoSucursal->establecimiento;
+
+        $devoluciones = Encomienda::query()
+            ->join('historial_movimientos as movimiento_actual', function ($join) {
+                $join->on('movimiento_actual.id_encomienda', '=', 'encomiendas.id_encomienda')
+                    ->whereRaw("
+                        movimiento_actual.id_movimiento = (
+                            SELECT movimiento_ultimo.id_movimiento
+                            FROM historial_movimientos AS movimiento_ultimo
+                            WHERE movimiento_ultimo.id_encomienda = encomiendas.id_encomienda
+                            ORDER BY movimiento_ultimo.fecha_hora DESC,
+                                     movimiento_ultimo.id_movimiento DESC
+                            LIMIT 1
+                        )
+                    ");
+            })
+            ->join('detalle_viaje_encomiendas as detalle_devolucion', function ($join) {
+                $join->on('detalle_devolucion.id_encomienda', '=', 'encomiendas.id_encomienda')
+                    ->whereIn('detalle_devolucion.estado_recepcion', ['Recibido', 'Recibido con daño']);
+            })
+            ->join('manifiestos_viaje as manifiesto_devolucion', function ($join) {
+                $join->on('manifiesto_devolucion.id_viaje', '=', 'detalle_devolucion.id_viaje')
+                    ->where('manifiesto_devolucion.tipo_viaje', 'Devolucion');
+            })
+            ->select([
+                'encomiendas.*',
+                'movimiento_actual.fecha_hora as fecha_ultimo_movimiento',
+                'detalle_devolucion.fecha_recepcion as fecha_recepcion_devolucion',
+                'detalle_devolucion.estado_recepcion',
+            ])
+            ->with(['remitente.perfil', 'origen', 'destino'])
+            ->where('movimiento_actual.estado_fisico', 'Devuelto a sucursal de origen')
+            ->where('movimiento_actual.id_establecimiento_actual', $establecimiento->id_establecimiento)
+            ->where('manifiesto_devolucion.id_establecimiento_destino', $establecimiento->id_establecimiento)
+            ->whereColumn('movimiento_actual.fecha_hora', 'detalle_devolucion.fecha_recepcion')
+            ->whereNotNull('encomiendas.fecha_devolucion_iniciada')
+            ->whereNull('encomiendas.fecha_entrega_destinatario')
+            ->distinct()
+            ->orderByDesc('fecha_recepcion_devolucion')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('menu.logistica.inventarioDevoluciones', compact(
+            'devoluciones',
+            'establecimiento'
+        ));
+    }
+
+    private function consultaDevolucionesPendientes(int $idEstablecimiento)
+    {
+        return Encomienda::query()
+            ->join('historial_movimientos as movimiento_actual', function ($join) {
+                $join->on('movimiento_actual.id_encomienda', '=', 'encomiendas.id_encomienda')
+                    ->whereRaw("
+                        movimiento_actual.id_movimiento = (
+                            SELECT movimiento_ultimo.id_movimiento
+                            FROM historial_movimientos AS movimiento_ultimo
+                            WHERE movimiento_ultimo.id_encomienda = encomiendas.id_encomienda
+                            ORDER BY movimiento_ultimo.fecha_hora DESC,
+                                     movimiento_ultimo.id_movimiento DESC
+                            LIMIT 1
+                        )
+                    ");
+            })
+            ->select([
+                'encomiendas.*',
+                'movimiento_actual.fecha_hora as fecha_ultimo_movimiento',
+            ])
+            ->with(['remitente.perfil', 'origen', 'destino'])
+            ->whereNotNull('encomiendas.fecha_devolucion_iniciada')
+            ->whereNull('encomiendas.fecha_entrega_destinatario')
+            ->where('movimiento_actual.estado_fisico', 'Ingresado')
+            ->where('movimiento_actual.id_establecimiento_actual', $idEstablecimiento)
+            ->whereColumn('encomiendas.id_establecimiento_origen', '<>', 'movimiento_actual.id_establecimiento_actual')
+            ->whereNotExists(function ($subQuery) {
+                $subQuery->selectRaw('1')
+                    ->from('detalle_viaje_encomiendas as detalle_viaje')
+                    ->join('manifiestos_viaje as manifiesto', 'manifiesto.id_viaje', '=', 'detalle_viaje.id_viaje')
+                    ->whereColumn('detalle_viaje.id_encomienda', 'encomiendas.id_encomienda')
+                    ->whereIn('manifiesto.estado_viaje', ['Programado', 'En Curso'])
+                    ->where(function ($recepcionQuery) {
+                        $recepcionQuery->whereNull('detalle_viaje.estado_recepcion')
+                            ->orWhereNotIn('detalle_viaje.estado_recepcion', ['Recibido', 'Recibido con daño']);
+                    });
+            });
     }
 
     /**
@@ -539,6 +899,9 @@ class LogisticaController extends Controller
             : $fechaHoraDespacho->copy()->setTimezone('America/El_Salvador');
 
         foreach ($manifiesto->detallesViaje as $detalle) {
+            if ($manifiesto->tipo_viaje === 'Devolucion') {
+                continue;
+            }
             $encomienda = $detalle->encomienda;
             $remitente = $encomienda ? $encomienda->remitente : null;
             $correoRemitente = $remitente ? trim((string) $remitente->correo_electronico) : '';
@@ -577,7 +940,9 @@ class LogisticaController extends Controller
             }
         }
 
-        $mensajeExito = "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje->count()} paquete(s) ahora están En Tránsito. Se enviaron {$correosEnviados} aviso(s) por correo.";
+        $mensajeExito = $manifiesto->tipo_viaje === 'Devolucion'
+            ? "La salida del manifiesto de devolución #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje->count()} paquete(s) ahora están En Tránsito."
+            : "La salida del manifiesto #{$manifiesto->id_viaje} fue confirmada. Sus {$manifiesto->detallesViaje->count()} paquete(s) ahora están En Tránsito. Se enviaron {$correosEnviados} aviso(s) por correo.";
 
         $respuesta = redirect()
             ->route('logistica.viajes.index')
@@ -730,9 +1095,21 @@ class LogisticaController extends Controller
                 ]);
             }
 
-            if ((int) $encomienda->id_establecimiento_destino !== (int) $empleadoSucursal->id_establecimiento) {
+            $idSucursalEsperada = $viaje->tipo_viaje === 'Devolucion'
+                ? $encomienda->id_establecimiento_origen
+                : $encomienda->id_establecimiento_destino;
+
+            if ((int) $idSucursalEsperada !== (int) $empleadoSucursal->id_establecimiento) {
                 throw ValidationException::withMessages([
-                    'codigo_rastreo' => 'La encomienda no tiene esta sucursal como destino.',
+                    'codigo_rastreo' => $viaje->tipo_viaje === 'Devolucion'
+                        ? 'La encomienda no pertenece originalmente a esta sucursal.'
+                        : 'La encomienda no tiene esta sucursal como destino.',
+                ]);
+            }
+
+            if ($viaje->tipo_viaje === 'Devolucion' && !$encomienda->fecha_devolucion_iniciada) {
+                throw ValidationException::withMessages([
+                    'codigo_rastreo' => 'La encomienda no tiene una devolución iniciada.',
                 ]);
             }
 
@@ -780,7 +1157,9 @@ class LogisticaController extends Controller
 
             HistorialMovimiento::create([
                 'id_encomienda' => $encomienda->id_encomienda,
-                'estado_fisico' => 'Ingresado',
+                'estado_fisico' => $viaje->tipo_viaje === 'Devolucion'
+                    ? 'Devuelto a sucursal de origen'
+                    : 'Ingresado',
                 'id_usuario_gestor' => $usuario->id_usuario,
                 'id_establecimiento_actual' => $empleadoSucursal->id_establecimiento,
                 'fecha_hora' => $fechaHoraRecepcion->copy(),
@@ -806,6 +1185,7 @@ class LogisticaController extends Controller
 
             return [
                 'remitente' => $encomienda->remitente,
+                'tipo_viaje' => $viaje->tipo_viaje,
                 'codigo_rastreo' => $encomienda->codigo_rastreo,
                 'sucursal_destino' => $viaje->sucursalDestino->nombre ?? 'sucursal destino',
                 'fecha_recepcion' => $fechaHoraRecepcion->copy(),
@@ -813,6 +1193,12 @@ class LogisticaController extends Controller
                 'observaciones' => $datos['observaciones_recepcion'] ?? null,
             ];
         });
+
+        if (($datosNotificacion['tipo_viaje'] ?? 'Normal') === 'Devolucion') {
+            return redirect()
+                ->route('logistica.viajes.entrantes.show', $id)
+                ->with('success', "La devolución {$codigoRastreo} fue recibida en la sucursal de origen y quedó pendiente de entrega al remitente.");
+        }
 
         $remitente = $datosNotificacion['remitente'];
         $perfilRemitente = $remitente ? $remitente->perfil : null;
@@ -912,9 +1298,15 @@ class LogisticaController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$encomienda || (int) $encomienda->id_establecimiento_destino !== (int) $empleadoSucursal->id_establecimiento) {
+                $idSucursalEsperada = $viaje->tipo_viaje === 'Devolucion'
+                    ? $encomienda?->id_establecimiento_origen
+                    : $encomienda?->id_establecimiento_destino;
+
+                if (!$encomienda || (int) $idSucursalEsperada !== (int) $empleadoSucursal->id_establecimiento) {
                     throw ValidationException::withMessages([
-                        'codigo_rastreo_reportado' => 'Para reportar un faltante debes indicar el código de un paquete cuyo destino sea esta sucursal.',
+                        'codigo_rastreo_reportado' => $viaje->tipo_viaje === 'Devolucion'
+                            ? 'Para reportar un faltante debes indicar una encomienda que originalmente pertenezca a esta sucursal.'
+                            : 'Para reportar un faltante debes indicar el código de un paquete cuyo destino sea esta sucursal.',
                     ]);
                 }
 
@@ -1159,8 +1551,12 @@ class LogisticaController extends Controller
 
             $ultimoMovimiento = $consultaMovimiento->first();
 
+            $estadoFisicoEsperado = $viaje->tipo_viaje === 'Devolucion'
+                ? 'Devuelto a sucursal de origen'
+                : 'Ingresado';
+
             $movimientoEnDestino = $ultimoMovimiento
-                && $ultimoMovimiento->estado_fisico === 'Ingresado'
+                && $ultimoMovimiento->estado_fisico === $estadoFisicoEsperado
                 && (int) $ultimoMovimiento->id_establecimiento_actual === $idEstablecimientoDestino;
 
             $movimientoEnTransito = $ultimoMovimiento
@@ -1329,6 +1725,7 @@ class LogisticaController extends Controller
             ->where('movimiento_actual.estado_fisico', 'Ingresado')
             ->where('movimiento_actual.id_establecimiento_actual', $idEstablecimiento)
             ->whereNull('encomiendas.fecha_entrega_destinatario')
+            ->whereNull('encomiendas.fecha_devolucion_iniciada')
             ->whereNotExists(function ($subQuery) {
                 $subQuery->selectRaw('1')
                     ->from('detalle_viaje_encomiendas as detalle_viaje')

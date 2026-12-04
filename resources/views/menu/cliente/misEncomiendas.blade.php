@@ -81,6 +81,10 @@
                         $claseEstado = 'badge-info';
                         $ubicacionActual = 'En camino desde ' . $nombreSucursalOrigen
                             . ' hacia ' . $nombreSucursalDestino . '.';
+                    } elseif ($encomienda->estado_actual === 'Devuelto a sucursal de origen') {
+                        $estadoEtiqueta = 'Devuelto a sucursal de origen';
+                        $claseEstado = 'badge-warning text-dark';
+                        $ubicacionActual = 'Tu paquete regresó a la sucursal de origen y espera ser retirado.';
                     } elseif ($encomienda->estado_actual === 'Ingresado') {
                         if (
                             $idSucursalActual !== null

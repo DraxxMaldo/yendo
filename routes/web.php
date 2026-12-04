@@ -162,6 +162,10 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
 // ==========================================
 Route::middleware(['auth', "rol:Logistica"])->group(function () {
     Route::get('/logistica/inventario', [LogisticaController::class, 'index'])->name('logistica.inventario');
+    Route::get('/logistica/devoluciones-pendientes', [LogisticaController::class, 'devolucionesPendientes'])->name('logistica.devoluciones.pendientes');
+    Route::get('/logistica/devoluciones/crear-viaje', [LogisticaController::class, 'crearViajeDevolucion'])->name('logistica.devoluciones.viaje.create');
+    Route::post('/logistica/devoluciones/crear-viaje', [LogisticaController::class, 'storeViajeDevolucion'])->name('logistica.devoluciones.viaje.store');
+    Route::get('/logistica/devoluciones-inventario', [LogisticaController::class, 'inventarioDevoluciones'])->name('logistica.devoluciones.inventario');
     Route::get('/logistica/viajes', [LogisticaController::class, 'viajes'])->name('logistica.viajes.index');
     Route::get('/logistica/viajes/crear', [LogisticaController::class, 'create'])->name('logistica.viajes.create');
     Route::post('/logistica/viajes', [LogisticaController::class, 'store'])->name('logistica.viajes.store');

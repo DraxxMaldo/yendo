@@ -298,6 +298,24 @@
                         </li>
                     @endif
 
+                    {{-- Devoluciones pendientes de traslado --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 5)
+                        <li class="nav-item" id="sidebar-item-devoluciones-traslado">
+                            <a href="{{ route('logistica.devoluciones.pendientes') }}" id="sidebar-link-devoluciones-traslado" title="Devoluciones pendientes de traslado"
+                               class="nav-link {{ request()->routeIs('logistica.devoluciones.pendientes', 'logistica.devoluciones.viaje.*') ? 'active' : '' }}">
+                                <i class="nav-icon fas fa-undo-alt" aria-hidden="true"></i>
+                                <p>Devoluciones por trasladar</p>
+                            </a>
+                        </li>
+                        <li class="nav-item" id="sidebar-item-devoluciones-inventario">
+                            <a href="{{ route('logistica.devoluciones.inventario') }}" id="sidebar-link-devoluciones-inventario" title="Devoluciones recibidas"
+                               class="nav-link {{ request()->routeIs('logistica.devoluciones.inventario') ? 'active' : '' }}">
+                                <i class="nav-icon fas fa-box-open" aria-hidden="true"></i>
+                                <p>Devoluciones recibidas</p>
+                            </a>
+                        </li>
+                    @endif
+
                     {{-- Menú de viajes entrantes (Visible para rol Logística) --}}
                     @if(Auth::check() && Auth::user()->id_rol == 5)
                         <li class="nav-item" id="sidebar-item-viajes-entrantes">
