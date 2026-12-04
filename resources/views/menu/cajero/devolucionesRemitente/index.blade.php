@@ -78,7 +78,6 @@
                             $perfilRemitente = optional($devolucion->remitente)->perfil;
                             $nombreRemitente = trim(($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? ''));
                             $modalId = 'modal-devolucion-remitente-' . $devolucion->id_encomienda;
-                            $codigoEnviado = (int) session('codigo_devolucion_remitente_enviado') === (int) $devolucion->id_encomienda;
                         @endphp
                         <tr>
                             <td class="font-weight-bold text-nowrap">{{ $devolucion->codigo_rastreo }}</td>
@@ -87,7 +86,7 @@
                                 <small class="d-block text-muted">{{ $devolucion->correo_remitente_mascara }}</small>
                             </td>
                             <td>{{ optional($devolucion->origen)->nombre ?? 'N/D' }}</td>
-                            <td class="text-nowrap">{{ optional($devolucion->fecha_recepcion_devolucion)->format('d/m/Y H:i') ?? \Carbon\Carbon::parse($devolucion->fecha_recepcion_devolucion)->format('d/m/Y H:i') }}</td>
+                            <td class="text-nowrap">{{ \Carbon\Carbon::parse($devolucion->fecha_recepcion_devolucion)->format('d/m/Y H:i') }}</td>
                             <td>
                                 <span class="badge {{ $devolucion->estado_recepcion === 'Recibido con daño' ? 'badge-warning' : 'badge-success' }}">
                                     {{ $devolucion->estado_recepcion }}
@@ -100,63 +99,6 @@
                                 </button>
                             </td>
                         </tr>
-
-                        <div class="modal fade" id="{{ $modalId }}" tabindex="-1" role="dialog" aria-labelledby="{{ $modalId }}-title" aria-hidden="true">
-                            <div class="modal-dialog modal-dialog-centered" role="document">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                        <h5 class="modal-title font-weight-bold" id="{{ $modalId }}-title">Entrega al remitente</h5>
-                                        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <dl class="row mb-3">
-                                            <dt class="col-sm-5">Código de rastreo</dt>
-                                            <dd class="col-sm-7 font-weight-bold">{{ $devolucion->codigo_rastreo }}</dd>
-                                            <dt class="col-sm-5">Remitente</dt>
-                                            <dd class="col-sm-7">{{ $nombreRemitente !== '' ? $nombreRemitente : 'No disponible' }}</dd>
-                                            <dt class="col-sm-5">Correo registrado</dt>
-                                            <dd class="col-sm-7">{{ $devolucion->correo_remitente_mascara }}</dd>
-                                            <dt class="col-sm-5">Sucursal</dt>
-                                            <dd class="col-sm-7">{{ $establecimiento->nombre }}</dd>
-                                            <dt class="col-sm-5">Recibida</dt>
-                                            <dd class="col-sm-7">{{ \Carbon\Carbon::parse($devolucion->fecha_recepcion_devolucion)->format('d/m/Y H:i') }}</dd>
-                                        </dl>
-
-                                        <div class="alert alert-info">
-                                            Para entregar esta encomienda, el remitente debe proporcionar el código de un solo uso enviado a su correo registrado. El código vence en 10 minutos.
-                                        </div>
-
-                                        @if($codigoEnviado)
-                                            <form action="{{ route('devoluciones.remitente.confirmar', $devolucion->id_encomienda) }}"
-                                                  method="POST"
-                                                  onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que verificaste el código y entregaste físicamente esta encomienda al remitente?');">
-                                                @csrf
-                                                <label for="codigo-{{ $devolucion->id_encomienda }}" class="font-weight-bold">Código recibido por el remitente</label>
-                                                <input id="codigo-{{ $devolucion->id_encomienda }}" type="text" name="codigo"
-                                                       class="form-control" inputmode="numeric" pattern="[0-9]{6}"
-                                                       maxlength="6" minlength="6" required value="{{ old('codigo') }}"
-                                                       placeholder="Ingresa los 6 dígitos">
-                                                <input type="hidden" name="fecha_dispositivo" value="">
-                                                <button type="submit" class="btn btn-success btn-block font-weight-bold mt-3">
-                                                    <i class="fas fa-check mr-1"></i>Confirmar entrega al remitente
-                                                </button>
-                                            </form>
-                                            <form action="{{ route('devoluciones.remitente.enviar_codigo', $devolucion->id_encomienda) }}" method="POST" class="mt-2">
-                                                @csrf
-                                                <button type="submit" class="btn btn-link btn-sm">Enviar un nuevo código</button>
-                                            </form>
-                                        @else
-                                            <form action="{{ route('devoluciones.remitente.enviar_codigo', $devolucion->id_encomienda) }}" method="POST">
-                                                @csrf
-                                                <button type="submit" class="btn btn-primary btn-block font-weight-bold">
-                                                    <i class="fas fa-envelope mr-1"></i>Enviar código al correo registrado
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     @empty
                         <tr>
                             <td colspan="6" class="text-center text-muted py-5">
@@ -167,6 +109,71 @@
                 </tbody>
             </table>
         </div>
+
+        @foreach($devoluciones as $devolucion)
+            @php
+                $perfilRemitente = optional($devolucion->remitente)->perfil;
+                $nombreRemitente = trim(($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? ''));
+                $modalId = 'modal-devolucion-remitente-' . $devolucion->id_encomienda;
+                $codigoEnviado = (int) session('codigo_devolucion_remitente_enviado') === (int) $devolucion->id_encomienda;
+            @endphp
+            <div class="modal fade" id="{{ $modalId }}" tabindex="-1" role="dialog" aria-labelledby="{{ $modalId }}-title" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title font-weight-bold" id="{{ $modalId }}-title">Entrega al remitente</h5>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                        </div>
+                        <div class="modal-body">
+                            <dl class="row mb-3">
+                                <dt class="col-sm-5">Código de rastreo</dt>
+                                <dd class="col-sm-7 font-weight-bold">{{ $devolucion->codigo_rastreo }}</dd>
+                                <dt class="col-sm-5">Remitente</dt>
+                                <dd class="col-sm-7">{{ $nombreRemitente !== '' ? $nombreRemitente : 'No disponible' }}</dd>
+                                <dt class="col-sm-5">Correo registrado</dt>
+                                <dd class="col-sm-7">{{ $devolucion->correo_remitente_mascara }}</dd>
+                                <dt class="col-sm-5">Sucursal</dt>
+                                <dd class="col-sm-7">{{ $establecimiento->nombre }}</dd>
+                                <dt class="col-sm-5">Recibida</dt>
+                                <dd class="col-sm-7">{{ \Carbon\Carbon::parse($devolucion->fecha_recepcion_devolucion)->format('d/m/Y H:i') }}</dd>
+                            </dl>
+
+                            <div class="alert alert-info">
+                                Para entregar esta encomienda, el remitente debe proporcionar el código de un solo uso enviado a su correo registrado. El código vence en 10 minutos.
+                            </div>
+
+                            @if($codigoEnviado)
+                                <form action="{{ route('devoluciones.remitente.confirmar', $devolucion->id_encomienda) }}"
+                                      method="POST"
+                                      onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que verificaste el código y entregaste físicamente esta encomienda al remitente?');">
+                                    @csrf
+                                    <label for="codigo-{{ $devolucion->id_encomienda }}" class="font-weight-bold">Código recibido por el remitente</label>
+                                    <input id="codigo-{{ $devolucion->id_encomienda }}" type="text" name="codigo"
+                                           class="form-control" inputmode="numeric" pattern="[0-9]{6}"
+                                           maxlength="6" minlength="6" required value="{{ old('codigo') }}"
+                                           placeholder="Ingresa los 6 dígitos">
+                                    <input type="hidden" name="fecha_dispositivo" value="">
+                                    <button type="submit" class="btn btn-success btn-block font-weight-bold mt-3">
+                                        <i class="fas fa-check mr-1"></i>Confirmar entrega al remitente
+                                    </button>
+                                </form>
+                                <form action="{{ route('devoluciones.remitente.enviar_codigo', $devolucion->id_encomienda) }}" method="POST" class="mt-2">
+                                    @csrf
+                                    <button type="submit" class="btn btn-link btn-sm">Enviar un nuevo código</button>
+                                </form>
+                            @else
+                                <form action="{{ route('devoluciones.remitente.enviar_codigo', $devolucion->id_encomienda) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-block font-weight-bold">
+                                        <i class="fas fa-envelope mr-1"></i>Enviar código al correo registrado
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
 
         <div class="d-flex justify-content-center mt-4">
             {{ $devoluciones->links('pagination::bootstrap-4') }}
