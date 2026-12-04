@@ -91,6 +91,45 @@ class EntregaEncomiendaController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        // Preparar el desglose que verá caja. En encomiendas antiguas se conserva
+        // el importe histórico y se deriva la tarifa solo para mostrar el cobro esperado.
+        foreach ($encomiendas as $encomienda) {
+            $transaccionInicial = $encomienda->transaccionesPaquete
+                ->firstWhere('tipo_transaccion', 'Cobro remitente')
+                ?: $encomienda->transaccionesPaquete->first();
+
+            if (!$transaccionInicial) {
+                $encomienda->setAttribute('desglose_financiero_entrega', null);
+                continue;
+            }
+
+            $esRegistroConDesglose = $transaccionInicial->tipo_transaccion === 'Cobro remitente';
+            $valorContraentrega = $encomienda->es_pago_contraentrega
+                ? ($esRegistroConDesglose && $transaccionInicial->valor_contraentrega !== null
+                    ? (float) $transaccionInicial->valor_contraentrega
+                    : (float) $encomienda->valor_declarado_producto)
+                : 0.0;
+
+            $tarifaRemitente = $esRegistroConDesglose && $transaccionInicial->tarifa_remitente !== null
+                ? (float) $transaccionInicial->tarifa_remitente
+                : max(0, (float) $transaccionInicial->monto - $valorContraentrega);
+
+            $tarifaDestinatario = $esRegistroConDesglose && $transaccionInicial->tarifa_destinatario !== null
+                ? (float) $transaccionInicial->tarifa_destinatario
+                : $tarifaRemitente;
+
+            $encomienda->setAttribute('desglose_financiero_entrega', [
+                'tarifa_remitente' => $tarifaRemitente,
+                'tarifa_destinatario' => $tarifaDestinatario,
+                'valor_contraentrega' => $valorContraentrega,
+                'monto_cobrar' => $tarifaDestinatario + $valorContraentrega,
+                'comision_sucursal' => $tarifaDestinatario,
+                'remuneracion_remitente' => $encomienda->es_pago_contraentrega
+                    ? $valorContraentrega + $tarifaRemitente
+                    : $tarifaRemitente,
+            ]);
+        }
+
         return view('menu.cajero.entregas.index', compact(
             'encomiendas',
             'establecimiento',
@@ -99,9 +138,8 @@ class EntregaEncomiendaController extends Controller
     }
 
     /**
-     * Confirma que el cajero recibió el importe mostrado y registra quién
-     * entregó físicamente la encomienda y cuándo. El movimiento público y el
-     * desglose financiero se incorporarán en sus tareas correspondientes.
+     * Confirma el cobro al destinatario y la entrega física en una sola
+     * transacción, dejando registrada la base de remuneración futura.
      */
     public function confirmar(Request $request, int $id)
     {
@@ -188,18 +226,88 @@ class EntregaEncomiendaController extends Controller
                 ]);
             }
 
-            // El registro inicial contiene el total calculado al registrar la encomienda.
-            // Se consulta para confirmar que existe un importe que mostrar al cajero.
+            // Buscar primero el registro de la tarifa inicial con el nuevo formato.
+            // Si es una encomienda histórica, se conserva su transacción original sin modificarla.
             $transaccionInicial = TransaccionPaquete::where('id_encomienda', $encomienda->id_encomienda)
-                ->orderBy('id_transaccion')
+                ->where('tipo_transaccion', 'Cobro remitente')
                 ->lockForUpdate()
                 ->first();
+
+            $esRegistroConDesglose = $transaccionInicial !== null;
+
+            if (!$transaccionInicial) {
+                $transaccionInicial = TransaccionPaquete::where('id_encomienda', $encomienda->id_encomienda)
+                    ->orderBy('id_transaccion')
+                    ->lockForUpdate()
+                    ->first();
+            }
 
             if (!$transaccionInicial) {
                 throw ValidationException::withMessages([
                     'entrega' => 'No se encontró el importe inicial de esta encomienda. No se puede confirmar la entrega hasta revisar su registro.',
                 ]);
             }
+
+            // Impedir un segundo cobro de destino incluso si se reintenta la petición.
+            $cobroDestinoExistente = TransaccionPaquete::where('id_encomienda', $encomienda->id_encomienda)
+                ->where('tipo_transaccion', 'Cobro destinatario')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($cobroDestinoExistente) {
+                throw ValidationException::withMessages([
+                    'entrega' => 'Ya existe un cobro registrado al destinatario para esta encomienda. No se realizará otro cobro.',
+                ]);
+            }
+
+            $valorContraentrega = $encomienda->es_pago_contraentrega
+                ? ($esRegistroConDesglose && $transaccionInicial->valor_contraentrega !== null
+                    ? (float) $transaccionInicial->valor_contraentrega
+                    : (float) $encomienda->valor_declarado_producto)
+                : 0.0;
+
+            $tarifaRemitente = $esRegistroConDesglose && $transaccionInicial->tarifa_remitente !== null
+                ? (float) $transaccionInicial->tarifa_remitente
+                : max(0, (float) $transaccionInicial->monto - $valorContraentrega);
+
+            $tarifaDestinatario = $esRegistroConDesglose && $transaccionInicial->tarifa_destinatario !== null
+                ? (float) $transaccionInicial->tarifa_destinatario
+                : $tarifaRemitente;
+
+            $montoCobradoDestinatario = $tarifaDestinatario + $valorContraentrega;
+            $remuneracionRemitente = $encomienda->es_pago_contraentrega
+                ? $valorContraentrega + $tarifaRemitente
+                : $tarifaRemitente;
+
+            $conceptoDestino = DB::table('conceptos_financieros')
+                ->where('nombre_concepto', 'Cobro al destinatario')
+                ->where('tipo_movimiento', 'Ingreso')
+                ->first();
+
+            $idConceptoDestino = $conceptoDestino
+                ? $conceptoDestino->id_concepto
+                : DB::table('conceptos_financieros')->insertGetId([
+                    'nombre_concepto' => 'Cobro al destinatario',
+                    'tipo_movimiento' => 'Ingreso',
+                ]);
+
+            // Registrar en una transacción independiente lo recibido en la sucursal destino.
+            // La remuneración y comisión quedan preparadas como datos; no se pagan aquí.
+            TransaccionPaquete::create([
+                'id_encomienda' => $encomienda->id_encomienda,
+                'id_concepto' => $idConceptoDestino,
+                'monto' => $montoCobradoDestinatario,
+                'fecha_transaccion' => $fechaHoraEntrega,
+                'id_usuario_cajero' => $usuario->id_usuario,
+                'tipo_transaccion' => 'Cobro destinatario',
+                'tarifa_remitente' => $tarifaRemitente,
+                'tarifa_destinatario' => $tarifaDestinatario,
+                'valor_contraentrega' => $valorContraentrega,
+                'remuneracion_remitente' => $remuneracionRemitente,
+                'estado_remuneracion' => 'Pendiente',
+                'comision_sucursal' => $tarifaDestinatario,
+                'id_establecimiento' => $empleadoSucursal->id_establecimiento,
+            ]);
 
             $encomienda->fecha_entrega_destinatario = $fechaHoraEntrega;
             $encomienda->id_usuario_entrega_destinatario = $usuario->id_usuario;

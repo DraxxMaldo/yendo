@@ -23,14 +23,14 @@ document.addEventListener('DOMContentLoaded', function () {
         let valorDeclarado = parseFloat(inputValorDeclarado.value) || 0;
         let esContraentrega = document.getElementById('contraentrega_si').checked;
 
-        let totalFinal = esContraentrega ? (sumaTarifas + valorDeclarado) : sumaTarifas;
+        let totalFinal = sumaTarifas;
 
         // Actualizar la interfaz visual del total
         totalCobrarVisual.textContent = '$' + totalFinal.toFixed(2);
         if (esContraentrega) {
-            detalleCalculo.textContent = `Tarifas ($${sumaTarifas.toFixed(2)}) + Valor Declarado ($${valorDeclarado.toFixed(2)})`;
+            detalleCalculo.textContent = `Tarifa inicial del remitente ($${sumaTarifas.toFixed(2)}). El valor contraentrega ($${valorDeclarado.toFixed(2)}) se cobrará en destino.`;
         } else {
-            detalleCalculo.textContent = `Solo Tarifas ($${sumaTarifas.toFixed(2)}) [Valor declarado omitido por no ser contraentrega]`;
+            detalleCalculo.textContent = `Tarifa inicial del remitente ($${sumaTarifas.toFixed(2)}). En destino se cobrará solo la tarifa de entrega.`;
         }
 
         // --- CÁLCULO DE VUELTO / CAMBIO ---
@@ -99,6 +99,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Cálculo inicial al cargar
+    // Cálculo inicial: el remitente paga únicamente las tarifas seleccionadas.
     calcularTotales();
 });

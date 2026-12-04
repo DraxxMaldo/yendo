@@ -156,11 +156,11 @@
                         <div class="mt-2">
                             <div class="custom-control custom-radio custom-control-inline">
                                 <input type="radio" id="contraentrega_si" name="es_pago_contraentrega" value="1" class="custom-control-input radio-contraentrega" {{ old('es_pago_contraentrega') == '1' ? 'checked' : '' }}>
-                                <label class="custom-control-label fw-bold" for="contraentrega_si">Sí (Suma tarifas + valor declarado)</label>
+                                <label class="custom-control-label fw-bold" for="contraentrega_si">Sí (el valor declarado se cobra al destinatario en destino)</label>
                             </div>
                             <div class="custom-control custom-radio custom-control-inline">
                                 <input type="radio" id="contraentrega_no" name="es_pago_contraentrega" value="0" class="custom-control-input radio-contraentrega" {{ old('es_pago_contraentrega', '0') == '0' ? 'checked' : '' }}>
-                                <label class="custom-control-label fw-bold" for="contraentrega_no">No (Solo cobra tarifas)</label>
+                                <label class="custom-control-label fw-bold" for="contraentrega_no">No (el destinatario paga solo la tarifa de destino)</label>
                             </div>
                         </div>
                         @error('es_pago_contraentrega') <small class="text-danger">{{ $message }}</small> @enderror
@@ -172,14 +172,14 @@
                             <div class="row align-items-center">
                                 <div class="col-md-6 border-right">
                                     <h5 class="fw-bold text-uppercase mb-0 text-secondary" style="font-size: 0.9rem;">
-                                        <i class="fas fa-calculator mr-2 text-primary"></i> Total a Cobrar en Caja:
+                                        <i class="fas fa-calculator mr-2 text-primary"></i> Total inicial a cobrar al remitente:
                                     </h5>
-                                    <small class="text-muted" id="detalle-calculo">Tarifas: $0.00 | Valor Declarado: $0.00</small>
+                                    <small class="text-muted" id="detalle-calculo">Tarifa inicial del remitente: $0.00</small>
                                     <h3 class="fw-bold text-success mb-0 mt-1" id="total-cobrar-visual">$0.00</h3>
                                 </div>
                                 <div class="col-md-6 mt-3 mt-md-0">
                                     <label class="fw-bold small text-uppercase text-dark mb-1">
-                                        <i class="fas fa-money-bill-wave text-success mr-1"></i> Efectivo Recibido ($)
+                                        <i class="fas fa-money-bill-wave text-success mr-1"></i> Efectivo recibido del remitente ($)
                                     </label>
                                     <div class="input-group input-group-sm mb-2">
                                         <div class="input-group-prepend">

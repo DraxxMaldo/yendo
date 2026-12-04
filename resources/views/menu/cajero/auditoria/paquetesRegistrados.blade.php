@@ -15,9 +15,9 @@
         <!-- Cabecera -->
         <div class="d-flex flex-column mb-4">
             <h2 class="fw-bold" style="color: var(--midnight-indigo);">
-                <i class="fas fa-id-card mr-2" style="color: var(--accent-primary);"></i> Historial de Paquetes Ingresados por Mí
+                <i class="fas fa-id-card mr-2" style="color: var(--accent-primary);"></i> Historial de Transacciones de Caja
             </h2>
-            <p class="text-muted mb-0">Trazabilidad de las transacciones y encomiendas registradas bajo tu usuario de caja.</p>
+            <p class="text-muted mb-0">Consulta los cobros que registraste al remitente o al destinatario.</p>
         </div>
 
         <!-- TARJETA DE FILTROS PERSONALES -->
@@ -77,8 +77,8 @@
                             <i class="fas fa-boxes fa-2x"></i>
                         </div>
                         <div>
-                            <span class="text-muted small text-uppercase fw-bold d-block">Paquetes Mostrados / Filtrados</span>
-                            <h3 class="fw-bold text-dark mb-0">{{ $transacciones->total() }} <span class="fs-6 text-muted font-weight-normal">paquete(s)</span></h3>
+                            <span class="text-muted small text-uppercase fw-bold d-block">Transacciones Mostradas / Filtradas</span>
+                            <h3 class="fw-bold text-dark mb-0">{{ $transacciones->total() }} <span class="fs-6 text-muted font-weight-normal">transacción(es)</span></h3>
                         </div>
                     </div>
                     <div class="text-right pr-3">
@@ -115,6 +115,10 @@
                                 <ul class="list-unstyled small text-secondary mb-3 mt-3">
                                     <li class="mb-2">
                                         <i class="fas fa-tag mr-1 text-primary"></i> <strong>Concepto:</strong> {{ $tx->concepto ? $tx->concepto->nombre_concepto : 'Transacción de Paquete' }}
+                                    </li>
+                                    <li class="mb-2">
+                                        <i class="fas fa-exchange-alt mr-1 text-primary"></i> <strong>Tipo de operación:</strong>
+                                        {{ $tx->tipo_transaccion ?? 'Registro histórico sin clasificación' }}
                                     </li>
                                     <li class="mb-2">
                                         <i class="fas fa-shipping-fast mr-1 text-primary"></i> <strong>Pago Contraentrega:</strong>
@@ -245,7 +249,26 @@
                                                     <strong>Concepto:</strong>
                                                     {{ optional($tx->concepto)->nombre_concepto ?? 'Transacción de Paquete' }}
                                                 </p>
-                                                <p class="mb-1"><strong>Monto:</strong> ${{ number_format($tx->monto, 2) }}</p>
+                                                <p class="mb-1"><strong>Monto recibido en esta operación:</strong> ${{ number_format($tx->monto, 2) }}</p>
+                                                @if($tx->tipo_transaccion)
+                                                    <p class="mb-1"><strong>Tipo de operación:</strong> {{ $tx->tipo_transaccion }}</p>
+                                                    @if($tx->tarifa_remitente !== null)
+                                                        <p class="mb-1"><strong>Tarifa inicial del remitente:</strong> ${{ number_format($tx->tarifa_remitente, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->tarifa_destinatario !== null)
+                                                        <p class="mb-1"><strong>Tarifa de destino:</strong> ${{ number_format($tx->tarifa_destinatario, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->valor_contraentrega !== null && (float) $tx->valor_contraentrega > 0)
+                                                        <p class="mb-1"><strong>Valor contraentrega:</strong> ${{ number_format($tx->valor_contraentrega, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->remuneracion_remitente !== null)
+                                                        <p class="mb-1"><strong>Base para futura remuneración:</strong> ${{ number_format($tx->remuneracion_remitente, 2) }}</p>
+                                                        <p class="mb-1"><strong>Estado de remuneración:</strong> {{ $tx->estado_remuneracion ?? 'Pendiente' }}</p>
+                                                    @endif
+                                                    @if($tx->comision_sucursal !== null)
+                                                        <p class="mb-1"><strong>Comisión de sucursal:</strong> ${{ number_format($tx->comision_sucursal, 2) }}</p>
+                                                    @endif
+                                                @endif
                                                 <p class="mb-1">
                                                     <strong>Fecha de transacción:</strong>
                                                     {{ optional($tx->fecha_transaccion)->format('d/m/Y H:i:s') ?? 'N/D' }}
@@ -299,8 +322,8 @@
                 <div class="col-12">
                     <div class="card border-0 shadow-sm p-5 text-center bg-white" style="border-radius: 10px;">
                         <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
-                        <h5 class="fw-bold text-secondary">No has registrado paquetes</h5>
-                        <p class="text-muted small mb-0">Aún no hay transacciones asociadas a tu usuario de caja con los filtros seleccionados.</p>
+                        <h5 class="fw-bold text-secondary">No has registrado transacciones</h5>
+                        <p class="text-muted small mb-0">Aún no hay cobros asociados a tu usuario de caja con los filtros seleccionados.</p>
                     </div>
                 </div>
             @endforelse
