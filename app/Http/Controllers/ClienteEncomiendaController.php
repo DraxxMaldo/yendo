@@ -168,8 +168,14 @@ class ClienteEncomiendaController extends Controller
             } elseif ($movimiento->estado_fisico === 'En Tránsito') {
                 $claveEvento = 'transito';
                 $tituloEvento = 'Tu paquete está en camino';
-                $descripcionEvento = 'Tu paquete salió de ' . $nombreSucursalOrigen
-                    . ' y se dirige a ' . $nombreSucursalDestino . '.';
+                $sucursalSalida = $encomienda->fecha_devolucion_iniciada
+                    ? $nombreSucursalDestino
+                    : $nombreSucursalOrigen;
+                $sucursalLlegada = $encomienda->fecha_devolucion_iniciada
+                    ? $nombreSucursalOrigen
+                    : $nombreSucursalDestino;
+                $descripcionEvento = 'Tu paquete salió de ' . $sucursalSalida
+                    . ' y se dirige a ' . $sucursalLlegada . '.';
                 $tipoEvento = 'info';
             } elseif ($movimiento->estado_fisico === 'Entregado al destinatario') {
                 $claveEvento = 'entregado_destinatario';
@@ -271,17 +277,22 @@ class ClienteEncomiendaController extends Controller
         if (
             $ultimoEventoReal
             && in_array($ultimoEventoReal['clave'], ['transito', 'faltante'], true)
-            && $encomienda->destino
+            && ($encomienda->fecha_devolucion_iniciada ? $encomienda->origen : $encomienda->destino)
         ) {
+            $esDevolucionEnTransito = (bool) $encomienda->fecha_devolucion_iniciada;
             $eventos->push([
                 'id' => null,
                 'orden' => 2,
                 'clave' => 'pendiente',
                 'fecha' => null,
-                'titulo' => 'Recepción en sucursal destino',
+                'titulo' => $esDevolucionEnTransito
+                    ? 'Recepción en sucursal de origen'
+                    : 'Recepción en sucursal destino',
                 'descripcion' => $ultimoEventoReal['clave'] === 'faltante'
-                    ? 'La sucursal de destino aún no ha confirmado la recepción de tu paquete.'
-                    : 'Te avisaremos cuando tu paquete sea recibido en ' . $nombreSucursalDestino . '.',
+                    ? 'La sucursal que debe recibir la devolución aún no ha confirmado la recepción del paquete.'
+                    : ($esDevolucionEnTransito
+                        ? 'Te avisaremos cuando tu paquete regrese a ' . $nombreSucursalOrigen . '.'
+                        : 'Te avisaremos cuando tu paquete sea recibido en ' . $nombreSucursalDestino . '.'),
                 'tipo' => 'pending',
                 'estado' => 'Pendiente',
             ]);
