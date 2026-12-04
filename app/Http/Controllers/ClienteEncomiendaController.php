@@ -7,6 +7,7 @@ use App\Models\HistorialMovimiento;
 use App\Models\IncidenciaRecepcion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class ClienteEncomiendaController extends Controller
 {
@@ -15,11 +16,24 @@ class ClienteEncomiendaController extends Controller
      */
     public function index(Request $request)
     {
+        $estadosDisponibles = [
+            'Ingresado',
+            'En Tránsito',
+            'Entregado',
+            'Entregado al destinatario',
+            'No Retirado',
+            'Devuelto a sucursal de origen',
+            'Devuelto al remitente',
+            'Remunerado',
+        ];
+
         $datos = $request->validate([
             'buscar' => ['nullable', 'string', 'max:50'],
+            'estado' => ['nullable', 'string', Rule::in($estadosDisponibles)],
         ]);
 
         $buscar = trim($datos['buscar'] ?? '');
+        $estado = $datos['estado'] ?? '';
 
         // Obtener el último movimiento de cada encomienda con la misma prioridad
         // de fecha e identificador utilizada por el módulo de logística.
@@ -63,6 +77,9 @@ class ClienteEncomiendaController extends Controller
                     "%{$buscar}%"
                 );
             })
+            ->when($estado !== '', function ($query) use ($estado) {
+                $query->where('movimiento_actual.estado_fisico', $estado);
+            })
             ->orderByDesc('encomiendas.fecha_ingreso')
             ->orderByDesc('encomiendas.id_encomienda')
             ->paginate(9)
@@ -70,7 +87,9 @@ class ClienteEncomiendaController extends Controller
 
         return view('menu.cliente.misEncomiendas', compact(
             'encomiendas',
-            'buscar'
+            'buscar',
+            'estado',
+            'estadosDisponibles'
         ));
     }
 
@@ -189,6 +208,18 @@ class ClienteEncomiendaController extends Controller
                 $descripcionEvento = 'Tu paquete salió de ' . $sucursalSalida
                     . ' y se dirige a ' . $sucursalLlegada . '.';
                 $tipoEvento = 'info';
+            } elseif ($movimiento->estado_fisico === 'Remunerado') {
+                $claveEvento = 'remunerado';
+                $tituloEvento = 'Remuneración entregada al remitente';
+                $perfilGestor = optional($movimiento->gestor)->perfil;
+                $nombreEmpleado = trim(
+                    ($perfilGestor->nombres ?? '') . ' ' . ($perfilGestor->apellidos ?? '')
+                );
+                $descripcionEvento = 'La remuneración correspondiente a esta encomienda ya fue entregada en efectivo al remitente en '
+                    . ($nombreSucursalActual ?? $nombreSucursalOrigen)
+                    . ($nombreEmpleado !== '' ? ' por ' . $nombreEmpleado . '.' : ' por el personal de la sucursal.')
+                    . ' El proceso de tu paquete ha finalizado.';
+                $tipoEvento = 'success';
             } elseif ($movimiento->estado_fisico === 'Entregado al destinatario') {
                 $claveEvento = 'entregado_destinatario';
                 $tituloEvento = 'Entregado al destinatario';
@@ -269,6 +300,7 @@ class ClienteEncomiendaController extends Controller
             'devuelto_remitente' => 'Devuelto al remitente',
             'faltante' => 'Faltante reportado',
             'entregado_destinatario' => 'Entregado al destinatario',
+            'remunerado' => 'Remunerado',
             'entregado' => 'Entregado',
             'no_retirado' => 'No retirado',
             'sucursal' => 'En sucursal',

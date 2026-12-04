@@ -531,6 +531,15 @@ class RemuneracionRemitenteController extends Controller
                 // Solo cambia el estado. El importe original queda intacto.
                 $transaccion->estado_remuneracion = 'Pagada';
                 $transaccion->save();
+
+                // Registrar el cierre del recorrido del paquete en el mismo pago atómico.
+                HistorialMovimiento::create([
+                    'id_encomienda' => $idEncomienda,
+                    'estado_fisico' => 'Remunerado',
+                    'id_usuario_gestor' => (int) Auth::id(),
+                    'id_establecimiento_actual' => (int) $asignacion->id_establecimiento,
+                    'fecha_hora' => $lote->fecha_hora,
+                ]);
             }
 
             $lote->codigo_recibo = 'REM-' . str_pad((string) $lote->id_remuneracion, 6, '0', STR_PAD_LEFT);

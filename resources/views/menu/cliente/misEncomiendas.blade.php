@@ -20,7 +20,7 @@
             <div class="card-body">
                 <form action="{{ route('cliente.encomiendas.index') }}" method="GET">
                     <div class="form-row align-items-end">
-                        <div class="col-md-8 mb-2 mb-md-0">
+                        <div class="col-md-5 mb-2">
                             <label for="buscar-encomienda" class="font-weight-bold small text-uppercase">
                                 Buscar por código de rastreo
                             </label>
@@ -34,12 +34,28 @@
                                 placeholder="Ejemplo: YND-ABC123"
                             >
                         </div>
-                        <div class="col-md-4 d-flex">
+                        <div class="col-md-4 mb-2">
+                            <label for="filtrar-estado" class="font-weight-bold small text-uppercase">
+                                Filtrar por estado
+                            </label>
+                            <select id="filtrar-estado" name="estado" class="form-control">
+                                <option value="">Todos los estados</option>
+                                <option value="Ingresado" {{ $estado === 'Ingresado' ? 'selected' : '' }}>En sucursal / recibido</option>
+                                <option value="En Tránsito" {{ $estado === 'En Tránsito' ? 'selected' : '' }}>En camino</option>
+                                <option value="Entregado al destinatario" {{ $estado === 'Entregado al destinatario' ? 'selected' : '' }}>Entregado al destinatario</option>
+                                <option value="Entregado" {{ $estado === 'Entregado' ? 'selected' : '' }}>Entregado (registro anterior)</option>
+                                <option value="Devuelto a sucursal de origen" {{ $estado === 'Devuelto a sucursal de origen' ? 'selected' : '' }}>Devuelto a sucursal de origen</option>
+                                <option value="Devuelto al remitente" {{ $estado === 'Devuelto al remitente' ? 'selected' : '' }}>Devuelto al remitente</option>
+                                <option value="No Retirado" {{ $estado === 'No Retirado' ? 'selected' : '' }}>No retirado</option>
+                                <option value="Remunerado" {{ $estado === 'Remunerado' ? 'selected' : '' }}>Remunerado</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2 d-flex">
                             <button type="submit" class="btn text-white font-weight-bold mr-2 flex-fill"
                                     style="background-color: var(--midnight-indigo);">
-                                <i class="fas fa-search mr-1"></i> Buscar
+                                <i class="fas fa-filter mr-1"></i> Aplicar
                             </button>
-                            @if($buscar !== '')
+                            @if($buscar !== '' || $estado !== '')
                                 <a href="{{ route('cliente.encomiendas.index') }}"
                                    class="btn btn-outline-secondary font-weight-bold">
                                     Limpiar
@@ -48,6 +64,9 @@
                         </div>
                     </div>
                     @error('buscar')
+                        <small class="text-danger d-block mt-2">{{ $message }}</small>
+                    @enderror
+                    @error('estado')
                         <small class="text-danger d-block mt-2">{{ $message }}</small>
                     @enderror
                 </form>
@@ -114,6 +133,10 @@
                             $claseEstado = 'badge-warning text-dark';
                             $ubicacionActual = 'El movimiento no tiene una sucursal identificada.';
                         }
+                    } elseif ($encomienda->estado_actual === 'Remunerado') {
+                        $estadoEtiqueta = 'Remunerado';
+                        $claseEstado = 'badge-success';
+                        $ubicacionActual = 'El proceso de tu encomienda finalizó. La remuneración correspondiente ya fue entregada al remitente.';
                     } elseif (in_array($encomienda->estado_actual, ['Entregado al destinatario', 'Entregado'], true)) {
                         $estadoEtiqueta = 'Entregado al destinatario';
                         $claseEstado = 'badge-success';
@@ -204,10 +227,10 @@
                 <div class="col-12">
                     <div class="card border-0 shadow-sm p-5 text-center bg-white" style="border-radius: 10px;">
                         <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
-                        @if($buscar !== '')
-                            <h5 class="font-weight-bold text-secondary">No encontramos ese código</h5>
+                        @if($buscar !== '' || $estado !== '')
+                            <h5 class="font-weight-bold text-secondary">No encontramos encomiendas con esos criterios</h5>
                             <p class="text-muted mb-0">
-                                No hay una encomienda tuya que coincida con "{{ $buscar }}".
+                                No hay paquetes que coincidan con la búsqueda y el estado seleccionados.
                             </p>
                         @else
                             <h5 class="font-weight-bold text-secondary">Todavía no tienes encomiendas</h5>
