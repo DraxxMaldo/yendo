@@ -25,6 +25,8 @@ class Encomienda extends Model
         'fecha_ingreso',
         'fecha_entrega_destinatario',
         'id_usuario_entrega_destinatario',
+        'fecha_entrega_remitente',
+        'id_usuario_entrega_remitente',
         'fecha_devolucion_iniciada',
         'id_usuario_devolucion_iniciada',
     ];
@@ -40,6 +42,8 @@ class Encomienda extends Model
         'fecha_ingreso' => 'datetime',
         'fecha_entrega_destinatario' => 'datetime',
         'id_usuario_entrega_destinatario' => 'integer',
+        'fecha_entrega_remitente' => 'datetime',
+        'id_usuario_entrega_remitente' => 'integer',
         'fecha_devolucion_iniciada' => 'datetime',
         'id_usuario_devolucion_iniciada' => 'integer',
     ];
@@ -110,6 +114,15 @@ class Encomienda extends Model
         return $this->belongsTo(
             UsuarioCredencial::class,
             'id_usuario_entrega_destinatario',
+            'id_usuario'
+        );
+    }
+
+    public function usuarioEntregaRemitente()
+    {
+        return $this->belongsTo(
+            UsuarioCredencial::class,
+            'id_usuario_entrega_remitente',
             'id_usuario'
         );
     }
