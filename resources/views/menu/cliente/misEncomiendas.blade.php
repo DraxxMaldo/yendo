@@ -2,6 +2,11 @@
 
 @section('titulo', 'Mis encomiendas | Yendo')
 
+@push('estilos')
+    <link rel="stylesheet" href="{{ asset('css/toast.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/paquetes-registrados.css') }}">
+@endpush
+
 @section('contenido')
     <div class="container-fluid py-4">
         <div class="mb-4">
