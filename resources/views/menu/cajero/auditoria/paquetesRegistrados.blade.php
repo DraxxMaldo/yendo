@@ -117,6 +117,10 @@
                                         <i class="fas fa-tag mr-1 text-primary"></i> <strong>Concepto:</strong> {{ $tx->concepto ? $tx->concepto->nombre_concepto : 'Transacción de Paquete' }}
                                     </li>
                                     <li class="mb-2">
+                                        <i class="fas fa-exchange-alt mr-1 text-primary"></i> <strong>Tipo de operación:</strong>
+                                        {{ $tx->tipo_transaccion ?? 'Registro histórico sin clasificación' }}
+                                    </li>
+                                    <li class="mb-2">
                                         <i class="fas fa-shipping-fast mr-1 text-primary"></i> <strong>Pago Contraentrega:</strong>
                                         @if($encomienda && $encomienda->es_pago_contraentrega)
                                             <span class="badge badge-warning text-dark">Sí</span>
@@ -245,7 +249,25 @@
                                                     <strong>Concepto:</strong>
                                                     {{ optional($tx->concepto)->nombre_concepto ?? 'Transacción de Paquete' }}
                                                 </p>
-                                                <p class="mb-1"><strong>Monto:</strong> ${{ number_format($tx->monto, 2) }}</p>
+                                                <p class="mb-1"><strong>Monto recibido en esta operación:</strong> ${{ number_format($tx->monto, 2) }}</p>
+                                                @if($tx->tipo_transaccion)
+                                                    <p class="mb-1"><strong>Tipo de operación:</strong> {{ $tx->tipo_transaccion }}</p>
+                                                    @if($tx->tarifa_remitente !== null)
+                                                        <p class="mb-1"><strong>Tarifa inicial del remitente:</strong> ${{ number_format($tx->tarifa_remitente, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->tarifa_destinatario !== null)
+                                                        <p class="mb-1"><strong>Tarifa de destino:</strong> ${{ number_format($tx->tarifa_destinatario, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->valor_contraentrega !== null && (float) $tx->valor_contraentrega > 0)
+                                                        <p class="mb-1"><strong>Valor contraentrega:</strong> ${{ number_format($tx->valor_contraentrega, 2) }}</p>
+                                                    @endif
+                                                    @if($tx->remuneracion_remitente !== null)
+                                                        <p class="mb-1"><strong>Base para futura remuneración:</strong> ${{ number_format($tx->remuneracion_remitente, 2) }} <small class="text-muted">(no pagada)</small></p>
+                                                    @endif
+                                                    @if($tx->comision_sucursal !== null)
+                                                        <p class="mb-1"><strong>Comisión de sucursal:</strong> ${{ number_format($tx->comision_sucursal, 2) }}</p>
+                                                    @endif
+                                                @endif
                                                 <p class="mb-1">
                                                     <strong>Fecha de transacción:</strong>
                                                     {{ optional($tx->fecha_transaccion)->format('d/m/Y H:i:s') ?? 'N/D' }}
