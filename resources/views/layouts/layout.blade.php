@@ -153,6 +153,18 @@
                         </a>
                     </li>
 
+                    {{-- Menú Mis encomiendas (Visible únicamente para clientes Básicos) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 3)
+                        <li class="nav-item" id="sidebar-item-mis-encomiendas">
+                            <a href="{{ route('cliente.encomiendas.index') }}" id="sidebar-link-mis-encomiendas" title="Mis encomiendas"
+                               class="nav-link {{ request()->routeIs('cliente.encomiendas.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('cliente.encomiendas.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-box-open" id="sidebar-icon-mis-encomiendas" aria-hidden="true"></i>
+                                <p id="sidebar-label-mis-encomiendas">Mis encomiendas</p>
+                            </a>
+                        </li>
+                    @endif
+
 
                     @if(Auth::check() && Auth::user()->id_rol == 1)
                     {{-- Dashboard --}}
