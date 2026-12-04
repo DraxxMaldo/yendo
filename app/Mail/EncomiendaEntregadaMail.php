@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Mail;
+namespace App\Mail;
 
-use Carbon\\Carbon;
-use Illuminate\\Bus\\Queueable;
-use Illuminate\\Mail\\Mailable;
-use Illuminate\\Queue\\SerializesModels;
+use Carbon\Carbon;
+use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Queue\SerializesModels;
 
 class EncomiendaEntregadaMail extends Mailable
 {
