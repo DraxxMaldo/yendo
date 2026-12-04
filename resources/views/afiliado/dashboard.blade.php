@@ -182,7 +182,7 @@
         </div>
     </div>
 
-    <div class="affiliate-section"><div><h3>Exportar datos para análisis</h3><p>Descarga CSV con los filtros aplicados para utilizarlo en Power BI u otra herramienta.</p></div></div>
+    <div class="affiliate-section"><div><h3>Exportar datos para análisis</h3><p>Descarga archivos CSV para Power BI u otra herramienta; cada conjunto respeta los filtros que le corresponden.</p></div></div>
     <div class="row">
         <div class="col-12 col-md-6 col-xl-3 mb-3"><div class="affiliate-export"><div class="card-body"><span class="affiliate-export-icon"><i class="fas fa-boxes"></i></span><div><p class="affiliate-export-name">Encomiendas</p><p class="affiliate-export-note">Datos y estado actual</p></div><a href="{{ route('afiliado.dashboard.csv.encomiendas', request()->query()) }}"><i class="fas fa-download"></i> CSV</a></div></div></div>
         <div class="col-12 col-md-6 col-xl-3 mb-3"><div class="affiliate-export"><div class="card-body"><span class="affiliate-export-icon"><i class="fas fa-history"></i></span><div><p class="affiliate-export-name">Movimientos</p><p class="affiliate-export-note">Historial completo filtrado</p></div><a href="{{ route('afiliado.dashboard.csv.movimientos', request()->query()) }}"><i class="fas fa-download"></i> CSV</a></div></div></div>
