@@ -179,4 +179,7 @@ Route::middleware(['auth', "rol:Repartidor"])->group(function () {
 Route::middleware(['auth', "rol:{$roles[2]}"])->group(function () {
     Route::get('/cliente/mis-encomiendas', [ClienteEncomiendaController::class, 'index'])
         ->name('cliente.encomiendas.index');
+    Route::get('/cliente/mis-encomiendas/{id}', [ClienteEncomiendaController::class, 'show'])
+        ->whereNumber('id')
+        ->name('cliente.encomiendas.show');
 });
