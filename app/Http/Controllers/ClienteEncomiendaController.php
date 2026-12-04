@@ -168,10 +168,13 @@ class ClienteEncomiendaController extends Controller
             } elseif ($movimiento->estado_fisico === 'En Tránsito') {
                 $claveEvento = 'transito';
                 $tituloEvento = 'Tu paquete está en camino';
-                $sucursalSalida = $encomienda->fecha_devolucion_iniciada
+                $esMovimientoDevolucion = $encomienda->fecha_devolucion_iniciada
+                    && $movimiento->fecha_hora
+                    && $movimiento->fecha_hora->greaterThanOrEqualTo($encomienda->fecha_devolucion_iniciada);
+                $sucursalSalida = $esMovimientoDevolucion
                     ? $nombreSucursalDestino
                     : $nombreSucursalOrigen;
-                $sucursalLlegada = $encomienda->fecha_devolucion_iniciada
+                $sucursalLlegada = $esMovimientoDevolucion
                     ? $nombreSucursalOrigen
                     : $nombreSucursalDestino;
                 $descripcionEvento = 'Tu paquete salió de ' . $sucursalSalida
