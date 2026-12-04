@@ -262,7 +262,8 @@
                                                         <p class="mb-1"><strong>Valor contraentrega:</strong> ${{ number_format($tx->valor_contraentrega, 2) }}</p>
                                                     @endif
                                                     @if($tx->remuneracion_remitente !== null)
-                                                        <p class="mb-1"><strong>Base para futura remuneración:</strong> ${{ number_format($tx->remuneracion_remitente, 2) }} <small class="text-muted">(no pagada)</small></p>
+                                                        <p class="mb-1"><strong>Base para futura remuneración:</strong> ${{ number_format($tx->remuneracion_remitente, 2) }}</p>
+                                                        <p class="mb-1"><strong>Estado de remuneración:</strong> {{ $tx->estado_remuneracion ?? 'Pendiente' }}</p>
                                                     @endif
                                                     @if($tx->comision_sucursal !== null)
                                                         <p class="mb-1"><strong>Comisión de sucursal:</strong> ${{ number_format($tx->comision_sucursal, 2) }}</p>
