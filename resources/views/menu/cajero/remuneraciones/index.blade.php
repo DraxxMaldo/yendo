@@ -253,13 +253,66 @@
             </div>
         </div>
     </div>
+
+    <div class="modal fade" id="modal-verificacion-remuneracion" tabindex="-1" role="dialog" aria-labelledby="modal-verificacion-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content" style="border:0;border-radius:12px;overflow:hidden;">
+                <div class="modal-header text-white" style="background:#252b48;">
+                    <div>
+                        <h5 class="modal-title font-weight-bold mb-1" id="modal-verificacion-titulo">Verificación de identidad</h5>
+                        <small>Autorización del remitente</small>
+                    </div>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted">Enviamos un código al correo registrado del propietario de estas encomiendas. El código no se mostrará en esta pantalla.</p>
+                    <div class="border rounded p-3 mb-3">
+                        <div class="small text-muted">Destinatario de la verificación</div>
+                        <div class="font-weight-bold" id="verificacion-remitente"></div>
+                        <div class="small text-muted" id="verificacion-correo"></div>
+                        <hr>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Cantidad de encomiendas</span>
+                            <strong id="verificacion-cantidad"></strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Importe total</span>
+                            <strong class="h4 mb-0" id="verificacion-total"></strong>
+                        </div>
+                    </div>
+                    <form id="form-verificar-remuneracion">
+                        <label for="codigo-verificacion-remuneracion" class="font-weight-bold">Código de verificación</label>
+                        <input type="text" id="codigo-verificacion-remuneracion" class="form-control form-control-lg text-center"
+                               inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
+                               placeholder="_ _ _ _ _ _" required>
+                        <small class="form-text text-muted">Ingresa los seis dígitos recibidos por correo. Tiene una vigencia de 10 minutos.</small>
+                        <div id="verificacion-remuneracion-mensaje" class="alert mt-3 mb-0" style="display:none;" role="alert"></div>
+                        <button type="submit" id="btn-verificar-remuneracion" class="btn btn-block text-white font-weight-bold mt-3" style="background:#252b48;">
+                            Verificar identidad
+                        </button>
+                    </form>
+                    <button type="button" id="btn-reenviar-codigo-remuneracion" class="btn btn-link btn-block mt-2">
+                        Enviar otro código
+                    </button>
+                    <div id="verificacion-remuneracion-confirmada" class="alert alert-success mt-3 mb-0" style="display:none;">
+                        <i class="fas fa-check-circle mr-1"></i>
+                        Identidad verificada. El pago todavía no se ha realizado.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
 <script>
 $(function () {
     const buscarUrl = @json(route('remuneraciones.buscar'));
-    const validarUrl = @json(route('remuneraciones.validar_seleccion'));
+    const enviarCodigoUrl = @json(route('remuneraciones.enviar_codigo'));
+    const verificarCodigoUrl = @json(route('remuneraciones.verificar_codigo'));
     const storageKey = 'yendo_remuneraciones_sucursal_{{ $establecimiento->id_establecimiento }}_cajero_{{ Auth::id() }}';
     const csrf = $('meta[name="csrf-token"]').attr('content');
     let encomiendaActual = null;
@@ -421,28 +474,88 @@ $(function () {
         mostrarAlerta('La encomienda fue agregada a la selección.', 'success');
     });
 
-    $('#btn-continuar-remuneracion').on('click', function () {
+    function mostrarMensajeVerificacion(mensaje, tipo) {
+        $('#verificacion-remuneracion-mensaje')
+            .removeClass('alert-success alert-danger alert-warning alert-info')
+            .addClass('alert-' + (tipo || 'info'))
+            .text(mensaje)
+            .show();
+    }
+
+    function enviarCodigoRemuneracion(boton) {
         if (seleccionadas.length === 0) {
             mostrarAlerta('Agrega al menos una encomienda antes de continuar.', 'warning');
             return;
         }
 
-        const boton = $(this);
-        boton.prop('disabled', true).text('Revisando selección...');
+        boton.prop('disabled', true).text('Enviando código...');
         $.ajax({
-            url: validarUrl,
+            url: enviarCodigoUrl,
             method: 'POST',
             headers: {'X-CSRF-TOKEN': csrf, 'Accept': 'application/json'},
             data: {encomiendas: seleccionadas.map(function (item) { return item.id; })}
         }).done(function (data) {
-            mostrarAlerta(data.message + ' Cantidad: ' + data.cantidad + '. Total: ' + formatoMoneda(data.total) + '.', 'success');
+            $('#verificacion-remitente').text(data.remitente);
+            $('#verificacion-correo').text(data.correo);
+            $('#verificacion-cantidad').text(data.cantidad + ' paquete(s)');
+            $('#verificacion-total').text(formatoMoneda(data.total));
+            $('#codigo-verificacion-remuneracion').val('').prop('disabled', false);
+            $('#btn-verificar-remuneracion').prop('disabled', false).show();
+            $('#verificacion-remuneracion-confirmada').hide();
+            $('#verificacion-remuneracion-mensaje').hide().text('');
+            $('#modal-verificacion-remuneracion').modal('show');
+            mostrarAlerta(data.message, 'success');
         }).fail(function (xhr) {
             const mensaje = xhr.responseJSON && xhr.responseJSON.message
                 ? xhr.responseJSON.message
-                : 'No fue posible validar la selección. Actualiza la pantalla e inténtalo nuevamente.';
+                : 'No fue posible enviar el código. Comprueba el correo registrado e inténtalo nuevamente.';
             mostrarAlerta(mensaje, 'danger');
         }).always(function () {
             boton.prop('disabled', false).html('Continuar con la remuneración <i class="fas fa-arrow-right ml-1"></i>');
+        });
+    }
+
+    $('#btn-continuar-remuneracion').on('click', function () {
+        enviarCodigoRemuneracion($(this));
+    });
+
+    $('#btn-reenviar-codigo-remuneracion').on('click', function () {
+        enviarCodigoRemuneracion($(this));
+    });
+
+    $('#form-verificar-remuneracion').on('submit', function (event) {
+        event.preventDefault();
+        const codigo = $('#codigo-verificacion-remuneracion').val().trim();
+        if (!/^[0-9]{6}$/.test(codigo)) {
+            mostrarMensajeVerificacion('Ingresa los seis dígitos del código.', 'warning');
+            return;
+        }
+
+        const boton = $('#btn-verificar-remuneracion');
+        boton.prop('disabled', true).text('Verificando...');
+        $.ajax({
+            url: verificarCodigoUrl,
+            method: 'POST',
+            headers: {'X-CSRF-TOKEN': csrf, 'Accept': 'application/json'},
+            data: {
+                codigo: codigo,
+                encomiendas: seleccionadas.map(function (item) { return item.id; })
+            }
+        }).done(function (data) {
+            mostrarMensajeVerificacion(data.message, 'success');
+            $('#codigo-verificacion-remuneracion').prop('disabled', true);
+            $('#btn-verificar-remuneracion').hide();
+            $('#btn-reenviar-codigo-remuneracion').hide();
+            $('#verificacion-remuneracion-confirmada').show();
+        }).fail(function (xhr) {
+            const mensaje = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'No fue posible verificar el código. Inténtalo nuevamente.';
+            mostrarMensajeVerificacion(mensaje, 'danger');
+        }).always(function () {
+            if ($('#btn-verificar-remuneracion').is(':visible')) {
+                boton.prop('disabled', false).text('Verificar identidad');
+            }
         });
     });
 
