@@ -91,8 +91,12 @@ Route::middleware(['auth', "rol:{$roles[0]}"])->group(function () {
     // --- Módulo de Auditoría / Bitácora ---
     Route::get('/bitacora', [BitacoraController::class, 'index'])->name('bitacora');
 
+
+
     Route::post('/departamentos', [DepartamentoController::class, 'store'])->name('departamentos.store');
     Route::post('/municipios', [MunicipioController::class, 'store'])->name('municipios.store');
+
+
 
     Route::get('/admin/solicitudes-afiliacion', [SolicitudAfiliacionController::class, 'indexAdmin'])->name('admin.solicitudes_afiliacion');
     Route::post('/admin/solicitudes-afiliacion/{id}/estado', [SolicitudAfiliacionController::class, 'cambiarEstado'])->name('admin.solicitudes.estado');
@@ -111,13 +115,15 @@ Route::middleware(['auth', "rol:{$roles[1]}"])->group(function () {
         Route::post('/empleados-sucursal', [EmpleadoSucursalController::class, 'store'])->name('empleados.store');
         Route::put('/empleados-sucursal/{id}', [EmpleadoSucursalController::class, 'update'])->name('empleados.update');
 
-        // Gestionar su catálogo
+        //Gestionar su catalogo
         Route::get('/catalogo-precios', [CatalogoPrecioController::class, 'index'])->name('catalogo.precios.index');
         Route::post('/catalogo-precios', [CatalogoPrecioController::class, 'store'])->name('catalogo.precios.store');
         Route::put('/catalogo-precios/{id}', [CatalogoPrecioController::class, 'update'])->name('catalogo.precios.update');
+
+
+
     });
 });
-
 
 // ==========================================
 // 5. RUTAS PARA ADMINISTRADORES Y AFILIADOS ($roles[0] y $roles[1])
@@ -132,6 +138,7 @@ Route::middleware(['auth', "rol:{$roles[0]},{$roles[1]}"])->group(function () {
     });
 
     Route::post('/establecimientos', [EstablecimientoController::class, 'store'])->name('establecimientos.store');
+
 });
 
 
@@ -164,7 +171,6 @@ Route::middleware(['auth', "rol:Cajero"])->group(function () {
     Route::post('/remuneraciones/validar-seleccion', [RemuneracionRemitenteController::class, 'validarSeleccion'])
         ->name('remuneraciones.validar_seleccion');
 });
-
 
 // ==========================================
 // 7. RUTAS PARA ROL LOGÍSTICA
