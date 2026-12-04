@@ -454,7 +454,7 @@ class LogisticaController extends Controller
             $paquetes->where(function ($query) use ($buscar) {
                 $query->where('encomiendas.codigo_rastreo', 'like', "%{$buscar}%")
                     ->orWhereHas('remitente', function ($remitenteQuery) use ($buscar) {
-                        $remitenteQuery->where('correo_electronico', 'like', "%{$buscar%");
+                        $remitenteQuery->where('correo_electronico', 'like', "%{$buscar}%");
                     });
             });
         }
