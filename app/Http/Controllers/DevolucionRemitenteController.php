@@ -149,6 +149,8 @@ class DevolucionRemitenteController extends Controller
             ]);
         }
 
+        RateLimiter::clear('devolucion-remitente:intentos:' . $clave . ':' . request()->ip());
+
         return redirect()
             ->route('devoluciones.remitente.index', ['buscar' => $encomienda->codigo_rastreo])
             ->with('codigo_devolucion_remitente_enviado', $encomienda->id_encomienda)
