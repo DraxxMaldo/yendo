@@ -122,6 +122,15 @@ Route::middleware(['auth', "rol:{$roles[0]}"])->group(function () {
 // ==========================================
 Route::middleware(['auth', "rol:{$roles[1]}"])->group(function () {
 
+    // Dashboard consolidado y exportaciones, exclusivos para el afiliado propietario.
+    Route::get('/afiliado/dashboard', [DashboardAfiliadoController::class, 'index'])->name('afiliado.dashboard');
+    Route::prefix('/afiliado/dashboard/exportar')->name('afiliado.dashboard.csv.')->group(function () {
+        Route::get('/encomiendas', [DashboardAfiliadoController::class, 'exportarEncomiendas'])->name('encomiendas');
+        Route::get('/movimientos', [DashboardAfiliadoController::class, 'exportarMovimientos'])->name('movimientos');
+        Route::get('/incidencias', [DashboardAfiliadoController::class, 'exportarIncidencias'])->name('incidencias');
+        Route::get('/viajes', [DashboardAfiliadoController::class, 'exportarViajes'])->name('viajes');
+    });
+
     Route::middleware(['auth'])->group(function () {
         Route::get('/empleados-sucursal', [EmpleadoSucursalController::class, 'index'])->name('empleados.index');
         Route::get('/empleados-sucursal', [EmpleadoSucursalController::class, 'index'])->name('empleados.index');
