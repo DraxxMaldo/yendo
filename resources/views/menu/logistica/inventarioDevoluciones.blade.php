@@ -12,7 +12,7 @@
         <thead style="background-color: var(--midnight-indigo); color: white;"><tr><th>Código de rastreo</th><th>Remitente</th><th>Sucursal original</th><th>Recibido en esta sucursal</th><th>Estado de recepción</th></tr></thead><tbody>
         @forelse($devoluciones as $encomienda)
             <tr><td class="font-weight-bold">{{ $encomienda->codigo_rastreo }}</td><td>{{ optional($encomienda->remitente)->correo_electronico ?? 'N/D' }}</td>
-                <td>{{ optional($encomienda->origen)->nombre ?? 'N/D' }}</td><td>{{ $encomienda->fecha_recepcion_devolucion ? \\Carbon\\Carbon::parse($encomienda->fecha_recepcion_devolucion)->format('d/m/Y H:i') : 'N/D' }}</td>
+                <td>{{ optional($encomienda->origen)->nombre ?? 'N/D' }}</td><td>{{ $encomienda->fecha_recepcion_devolucion ? \Carbon\Carbon::parse($encomienda->fecha_recepcion_devolucion)->format('d/m/Y H:i') : 'N/D' }}</td>
                 <td><span class="badge {{ $encomienda->estado_recepcion === 'Recibido con daño' ? 'badge-warning' : 'badge-success' }}">{{ $encomienda->estado_recepcion }}</span></td></tr>
         @empty<tr><td colspan="5" class="text-center text-muted py-5">Todavía no hay devoluciones recibidas pendientes de entregar al remitente.</td></tr>@endforelse
         </tbody></table></div>
