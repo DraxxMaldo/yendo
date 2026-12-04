@@ -157,17 +157,10 @@ class EncomiendaController extends Controller
             $valorDeclarado = floatval($request->valor_declarado_producto);
             $esContraentrega = boolval($request->es_pago_contraentrega);
 
-            // CÁLCULO FINANCIERO:
-            // - Si es contraentrega: Suma total de tarifas + Valor declarado.
-            // - Si NO es contraentrega: Únicamente la suma total de las tarifas.
-            $montoTotalTransaccion = $esContraentrega ? ($sumaTarifas + $valorDeclarado) : $sumaTarifas;
-
-            // BUSCAR UN CONCEPTO FINANCIERO VÁLIDO DE MANERA DINÁMICA
-            $conceptoFinanciero = DB::table('conceptos_financieros')->first();
-
-            if (!$conceptoFinanciero) {
-                return back()->with('error', 'No existen conceptos financieros registrados en el sistema. Contacta al administrador.');
-            }
+            // En el registro solo se cobra al remitente la tarifa inicial.
+            // El valor contraentrega y la tarifa de destino se cobrarán al retirar
+            // la encomienda en la sucursal destino.
+            $montoTotalTransaccion = $sumaTarifas;
 
             // Generar código único y armar datos (asignamos el primer id_precio al campo principal de encomienda)
             $codigoUnicoSeguro = self::generarCodigoUnico();
@@ -279,26 +272,92 @@ class EncomiendaController extends Controller
                 ]);
             }
 
-            // Registrar automáticamente en transacciones_paquetes
+            // Obtener un concepto específico; no depender del primer concepto
+            // que exista en la tabla, porque podría ser de otro tipo de operación.
+            $conceptoInicial = DB::table('conceptos_financieros')
+                ->where('nombre_concepto', 'Cobro inicial al remitente')
+                ->where('tipo_movimiento', 'Ingreso')
+                ->first();
+
+            $idConceptoInicial = $conceptoInicial
+                ? $conceptoInicial->id_concepto
+                : DB::table('conceptos_financieros')->insertGetId([
+                    'nombre_concepto' => 'Cobro inicial al remitente',
+                    'tipo_movimiento' => 'Ingreso',
+                ]);
+
+            // Guardar el primer movimiento de dinero: tarifa pagada por el remitente.
+            // Los importes quedan congelados como fotografía financiera de esta encomienda.
             DB::table('transacciones_paquetes')->insert([
-                'id_encomienda'     => $encomienda->id_encomienda,
-                'id_concepto'       => $conceptoFinanciero->id_concepto,
-                'monto'             => $montoTotalTransaccion,
+                'id_encomienda' => $encomienda->id_encomienda,
+                'id_concepto' => $idConceptoInicial,
+                'monto' => $montoTotalTransaccion,
                 'fecha_transaccion' => $fechaHoraRegistro,
                 'id_usuario_cajero' => $usuario->id_usuario,
+                'tipo_transaccion' => 'Cobro remitente',
+                'tarifa_remitente' => $sumaTarifas,
+                'tarifa_destinatario' => $sumaTarifas,
+                'valor_contraentrega' => $esContraentrega ? $valorDeclarado : 0,
+                'remuneracion_remitente' => null,
+                'comision_sucursal' => null,
+                'id_establecimiento' => $empleadoSucursal->id_establecimiento,
             ]);
 
             Bitacora::registrar(
                 Bitacora::CREADO,
                 'Encomiendas y Transacciones',
                 $usuario->id_usuario,
-                "Se registró la encomienda {$encomienda->codigo_rastreo} con transacción financiera múltiple por un monto de \${$montoTotalTransaccion}."
+                "Se registró la encomienda {$encomienda->codigo_rastreo} y se cobró al remitente la tarifa inicial de $" . number_format($montoTotalTransaccion, 2) . "."
             );
 
             DB::commit();
 
             // Enviar el correo únicamente después de confirmar el registro en la base de datos.
-            $mensajeExito = '¡Encomienda y transacción registrada con éxito! Monto total cobrado: $' . number_format($montoTotalTransaccion, 2);
+            $mensajeExito = '¡Encomienda registrada con éxito! Tarifa inicial cobrada al remitente: ;
+
+            try {
+                Mail::to($correoRemitente)->send(new EncomiendaRegistradaMail(
+                    $nombreRemitente,
+                    $correoRemitente,
+                    $nombreSucursalOrigen,
+                    $fechaHoraRegistro->copy()->setTimezone('America/El_Salvador'),
+                    $encomienda->codigo_rastreo
+                ));
+            } catch (\Throwable $errorCorreo) {
+                report($errorCorreo);
+
+                return redirect()->route('encomiendas.create')
+                    ->with('success', $mensajeExito)
+                    ->with('warning', 'La encomienda fue guardada, pero no se pudo enviar el correo de notificación al remitente.');
+            }
+
+            return redirect()->route('encomiendas.create')
+                ->with('success', $mensajeExito);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return back()->withErrors($e->errors())->withInput()->with('error', 'Por favor, corrige los errores en el formulario.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return back()->with('error', 'Error al registrar la encomienda: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    private static function generarCodigoUnico(): string
+    {
+        do {
+            $caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            $codigoAleatorio = '';
+            for ($i = 0; $i < 6; $i++) {
+                $codigoAleatorio .= $caracteres[mt_rand(0, strlen($caracteres) - 1)];
+            }
+            $codigo = 'YND-' . $codigoAleatorio;
+        } while (Encomienda::where('codigo_rastreo', $codigo)->exists());
+
+        return $codigo;
+    }
+}
+ . number_format($montoTotalTransaccion, 2);
 
             try {
                 Mail::to($correoRemitente)->send(new EncomiendaRegistradaMail(
