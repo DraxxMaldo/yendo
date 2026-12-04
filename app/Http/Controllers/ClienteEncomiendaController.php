@@ -15,11 +15,24 @@ class ClienteEncomiendaController extends Controller
      */
     public function index(Request $request)
     {
+        $estadosDisponibles = [
+            'Ingresado',
+            'En Tránsito',
+            'Entregado',
+            'Entregado al destinatario',
+            'No Retirado',
+            'Devuelto a sucursal de origen',
+            'Devuelto al remitente',
+            'Remunerado',
+        ];
+
         $datos = $request->validate([
             'buscar' => ['nullable', 'string', 'max:50'],
+            'estado' => ['nullable', 'string', Rule::in($estadosDisponibles)],
         ]);
 
         $buscar = trim($datos['buscar'] ?? '');
+        $estado = $datos['estado'] ?? '';
 
         // Obtener el último movimiento de cada encomienda con la misma prioridad
         // de fecha e identificador utilizada por el módulo de logística.
@@ -63,6 +76,9 @@ class ClienteEncomiendaController extends Controller
                     "%{$buscar}%"
                 );
             })
+            ->when($estado !== '', function ($query) use ($estado) {
+                $query->where('movimiento_actual.estado_fisico', $estado);
+            })
             ->orderByDesc('encomiendas.fecha_ingreso')
             ->orderByDesc('encomiendas.id_encomienda')
             ->paginate(9)
@@ -70,7 +86,9 @@ class ClienteEncomiendaController extends Controller
 
         return view('menu.cliente.misEncomiendas', compact(
             'encomiendas',
-            'buscar'
+            'buscar',
+            'estado',
+            'estadosDisponibles'
         ));
     }
 
