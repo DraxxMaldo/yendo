@@ -425,3 +425,93 @@
         font-size: .68rem;
     }
 }
+
+
+/* =========================
+   TARJETA DE ESTABLECIMIENTO ASIGNADO
+========================= */
+#topbar-establishment-nav {
+    align-items: center;
+    margin-left: .65rem;
+}
+
+.topbar-establishment-card {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    max-width: min(300px, 34vw);
+    padding: .4rem .75rem;
+    background-color: var(--cream-light);
+    color: var(--midnight-dark);
+    border: 2px solid var(--midnight-dark);
+    border-radius: var(--topbar-radius);
+    box-shadow: 3px 3px 0 var(--accent-tertiary);
+}
+
+.topbar-establishment-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    background-color: var(--accent-secondary);
+    color: var(--midnight-dark);
+    border: 1px solid var(--midnight-dark);
+    border-radius: 4px;
+    font-size: .95rem;
+}
+
+.topbar-establishment-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.topbar-establishment-text small {
+    color: var(--midnight-muted);
+    font-family: var(--topbar-font-mono);
+    font-size: .58rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.topbar-establishment-text strong {
+    display: block;
+    overflow: hidden;
+    max-width: 25ch;
+    color: var(--midnight-dark);
+    font-size: .8rem;
+    font-weight: 900;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    #topbar-establishment-nav {
+        margin-left: .35rem;
+    }
+
+    .topbar-establishment-card {
+        max-width: 38vw;
+        gap: .35rem;
+        padding: .3rem .4rem;
+    }
+
+    .topbar-establishment-icon {
+        width: 26px;
+        height: 26px;
+        font-size: .8rem;
+    }
+
+    .topbar-establishment-text small {
+        font-size: .5rem;
+    }
+
+    .topbar-establishment-text strong {
+        max-width: 16ch;
+        font-size: .68rem;
+    }
+}
