@@ -717,6 +717,7 @@ class LogisticaController extends Controller
             ->whereNull('encomiendas.fecha_entrega_destinatario')
             ->where('movimiento_actual.estado_fisico', 'Ingresado')
             ->where('movimiento_actual.id_establecimiento_actual', $idEstablecimiento)
+            ->whereColumn('encomiendas.id_establecimiento_origen', '<>', 'movimiento_actual.id_establecimiento_actual')
             ->whereNotExists(function ($subQuery) {
                 $subQuery->selectRaw('1')
                     ->from('detalle_viaje_encomiendas as detalle_viaje')
