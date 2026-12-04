@@ -682,7 +682,7 @@ class LogisticaController extends Controller
             ->whereNotNull('encomiendas.fecha_devolucion_iniciada')
             ->whereNull('encomiendas.fecha_entrega_destinatario')
             ->distinct()
-            ->orderByDesc('detalle_devolucion.fecha_recepcion')
+            ->orderByDesc('fecha_recepcion_devolucion')
             ->paginate(12)
             ->withQueryString();
 
@@ -1151,7 +1151,9 @@ class LogisticaController extends Controller
 
             HistorialMovimiento::create([
                 'id_encomienda' => $encomienda->id_encomienda,
-                'estado_fisico' => 'Ingresado',
+                'estado_fisico' => $viaje->tipo_viaje === 'Devolucion'
+                    ? 'Devuelto a sucursal de origen'
+                    : 'Ingresado',
                 'id_usuario_gestor' => $usuario->id_usuario,
                 'id_establecimiento_actual' => $empleadoSucursal->id_establecimiento,
                 'fecha_hora' => $fechaHoraRecepcion->copy(),
@@ -1177,6 +1179,7 @@ class LogisticaController extends Controller
 
             return [
                 'remitente' => $encomienda->remitente,
+                'tipo_viaje' => $viaje->tipo_viaje,
                 'codigo_rastreo' => $encomienda->codigo_rastreo,
                 'sucursal_destino' => $viaje->sucursalDestino->nombre ?? 'sucursal destino',
                 'fecha_recepcion' => $fechaHoraRecepcion->copy(),
@@ -1184,6 +1187,12 @@ class LogisticaController extends Controller
                 'observaciones' => $datos['observaciones_recepcion'] ?? null,
             ];
         });
+
+        if (($datosNotificacion['tipo_viaje'] ?? 'Normal') === 'Devolucion') {
+            return redirect()
+                ->route('logistica.viajes.entrantes.show', $id)
+                ->with('success', "La devolución {$codigoRastreo} fue recibida en la sucursal de origen y quedó pendiente de entrega al remitente.");
+        }
 
         $remitente = $datosNotificacion['remitente'];
         $perfilRemitente = $remitente ? $remitente->perfil : null;
@@ -1530,8 +1539,12 @@ class LogisticaController extends Controller
 
             $ultimoMovimiento = $consultaMovimiento->first();
 
+            $estadoFisicoEsperado = $viaje->tipo_viaje === 'Devolucion'
+                ? 'Devuelto a sucursal de origen'
+                : 'Ingresado';
+
             $movimientoEnDestino = $ultimoMovimiento
-                && $ultimoMovimiento->estado_fisico === 'Ingresado'
+                && $ultimoMovimiento->estado_fisico === $estadoFisicoEsperado
                 && (int) $ultimoMovimiento->id_establecimiento_actual === $idEstablecimientoDestino;
 
             $movimientoEnTransito = $ultimoMovimiento
