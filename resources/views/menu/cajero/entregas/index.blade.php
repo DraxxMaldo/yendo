@@ -24,7 +24,7 @@
 
         @if($errors->any())
             <div class="alert alert-danger">
-                <strong>No se pudo completar la entrega:</strong>
+                <strong>No se pudo completar la operación:</strong>
                 <ul class="mb-0 mt-2">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -83,6 +83,7 @@
                         <th>Remitente</th>
                         <th>Origen</th>
                         <th>Fecha de recepción</th>
+                        <th>Días en sucursal</th>
                         <th>Contraentrega</th>
                         <th class="text-nowrap">Cobro al destinatario</th>
                         <th class="text-center">Acción</th>
@@ -112,6 +113,9 @@
                                     ? \Carbon\Carbon::parse($encomienda->fecha_recepcion_destino)->format('d/m/Y H:i')
                                     : 'N/D' }}
                             </td>
+                            <td class="text-center">
+                                <span class="badge badge-secondary">{{ $encomienda->dias_en_sucursal }} día(s)</span>
+                            </td>
                             <td>
                                 @if($encomienda->es_pago_contraentrega)
                                     <span class="badge badge-warning text-dark">Sí</span>
@@ -137,7 +141,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-5">
+                            <td colspan="8" class="text-center py-5">
                                 <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
                                 <h5 class="font-weight-bold text-secondary">No hay encomiendas pendientes de retiro</h5>
                                 <p class="text-muted mb-0">
@@ -212,6 +216,7 @@
                                     </p>
                                     <p class="mb-1"><strong>Origen:</strong> {{ optional($encomienda->origen)->nombre ?? 'N/D' }}</p>
                                     <p class="mb-1"><strong>Destino:</strong> {{ optional($encomienda->destino)->nombre ?? 'N/D' }}</p>
+                                    <p class="mb-1"><strong>Días en sucursal:</strong> {{ $encomienda->dias_en_sucursal }}</p>
                                 </div>
                                 <div class="col-12"><hr></div>
                                 <div class="col-md-6 mb-3">
@@ -305,6 +310,22 @@
                                     Entrega no disponible
                                 </button>
                             @endif
+
+                            <hr>
+                            <form action="{{ route('entregas.devolucion.iniciar', $encomienda->id_encomienda) }}"
+                                  method="POST"
+                                  onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que deseas iniciar la devolución de {{ $encomienda->codigo_rastreo }} a la sucursal {{ optional($encomienda->origen)->nombre ?? 'de origen' }}? Después de confirmar, ya no podrá entregarse al destinatario.');">
+                                @csrf
+                                <input type="hidden" name="fecha_dispositivo" value="">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap">
+                                    <p class="text-muted small mb-2 mb-md-0">
+                                        La encomienda permanecerá físicamente en {{ $establecimiento->nombre }} hasta que logística la asigne a un viaje.
+                                    </p>
+                                    <button type="submit" class="btn btn-outline-danger font-weight-bold">
+                                        <i class="fas fa-undo-alt mr-1"></i> Iniciar devolución
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -314,5 +335,48 @@
         <div class="d-flex justify-content-center mt-4">
             {{ $encomiendas->links('pagination::bootstrap-4') }}
         </div>
+
+        @if($devolucionesIniciadas->isNotEmpty())
+            <div class="card border-0 shadow-sm mt-5">
+                <div class="card-header bg-light">
+                    <h5 class="font-weight-bold mb-0 text-danger">
+                        <i class="fas fa-undo-alt mr-2"></i>Devoluciones iniciadas — pendientes de traslado
+                    </h5>
+                    <small class="text-muted">
+                        Estas encomiendas siguen físicamente en {{ $establecimiento->nombre }}, pero ya no pueden entregarse al destinatario.
+                    </small>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Código de rastreo</th>
+                                <th>Sucursal de origen</th>
+                                <th>Días en sucursal</th>
+                                <th>Devolución iniciada</th>
+                                <th>Empleado responsable</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($devolucionesIniciadas as $devolucion)
+                                @php
+                                    $perfilEmpleadoDevolucion = optional($devolucion->usuarioInicioDevolucion)->perfil;
+                                    $nombreEmpleadoDevolucion = trim(
+                                        ($perfilEmpleadoDevolucion->nombres ?? '') . ' ' . ($perfilEmpleadoDevolucion->apellidos ?? '')
+                                    );
+                                @endphp
+                                <tr>
+                                    <td class="font-weight-bold">{{ $devolucion->codigo_rastreo }}</td>
+                                    <td>{{ optional($devolucion->origen)->nombre ?? 'N/D' }}</td>
+                                    <td>{{ $devolucion->dias_en_sucursal }} día(s)</td>
+                                    <td>{{ optional($devolucion->fecha_devolucion_iniciada)->format('d/m/Y H:i') ?? 'N/D' }}</td>
+                                    <td>{{ $nombreEmpleadoDevolucion !== '' ? $nombreEmpleadoDevolucion : 'No disponible' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection
