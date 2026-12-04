@@ -7,11 +7,13 @@ use App\Models\EmpleadoSucursal;
 use App\Models\Encomienda;
 use App\Models\HistorialMovimiento;
 use App\Models\TransaccionPaquete;
+use App\Mail\EncomiendaEntregadaMail;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class EntregaEncomiendaController extends Controller
@@ -164,7 +166,7 @@ class EntregaEncomiendaController extends Controller
 
         $usuario = Auth::user();
 
-        DB::transaction(function () use ($id, $usuario, $fechaHoraEntrega) {
+        $datosNotificacion = DB::transaction(function () use ($id, $usuario, $fechaHoraEntrega) {
             // Bloquear la asignación para determinar de forma segura la sucursal del cajero.
             $empleadoSucursal = EmpleadoSucursal::where('id_usuario', $usuario->id_usuario)
                 ->lockForUpdate()
@@ -312,11 +314,69 @@ class EntregaEncomiendaController extends Controller
             $encomienda->fecha_entrega_destinatario = $fechaHoraEntrega;
             $encomienda->id_usuario_entrega_destinatario = $usuario->id_usuario;
             $encomienda->save();
+
+            // El historial es append-only: se agrega el evento final sin modificar
+            // los movimientos anteriores. La sucursal actual es donde se entrega.
+            HistorialMovimiento::create([
+                'id_encomienda' => $encomienda->id_encomienda,
+                'estado_fisico' => 'Entregado al destinatario',
+                'id_usuario_gestor' => $usuario->id_usuario,
+                'id_establecimiento_actual' => $empleadoSucursal->id_establecimiento,
+                'fecha_hora' => $fechaHoraEntrega->copy(),
+            ]);
+
+            // Preparar datos del correo dentro de la transacción; el envío ocurre
+            // después del commit para que un fallo de correo nunca revierta la entrega.
+            $encomienda->load(['remitente.perfil', 'destino']);
+            $perfilRemitente = $encomienda->remitente->perfil ?? null;
+
+            return [
+                'correo_remitente' => $encomienda->remitente->correo_electronico ?? null,
+                'nombre_remitente' => trim(
+                    ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+                ),
+                'codigo_rastreo' => $encomienda->codigo_rastreo,
+                'nombre_sucursal_destino' => $encomienda->destino->nombre ?? 'sucursal destino',
+                'fecha_entrega' => $fechaHoraEntrega->copy(),
+            ];
         });
 
-        return redirect()
+        $falloNotificacion = false;
+        $correoRemitente = trim((string) ($datosNotificacion['correo_remitente'] ?? ''));
+
+        if (!filter_var($correoRemitente, FILTER_VALIDATE_EMAIL)) {
+            $falloNotificacion = true;
+            logger()->warning('No se envió el correo de entrega porque el remitente no tiene un correo válido.', [
+                'codigo_rastreo' => $datosNotificacion['codigo_rastreo'],
+            ]);
+        } else {
+            try {
+                Mail::to($correoRemitente)->send(new EncomiendaEntregadaMail(
+                    $datosNotificacion['nombre_remitente'] !== ''
+                        ? $datosNotificacion['nombre_remitente']
+                        : 'Cliente',
+                    $datosNotificacion['codigo_rastreo'],
+                    $datosNotificacion['nombre_sucursal_destino'],
+                    $datosNotificacion['fecha_entrega']
+                ));
+            } catch (\\Throwable $e) {
+                $falloNotificacion = true;
+                report($e);
+            }
+        }
+
+        $respuesta = redirect()
             ->route('entregas.index')
-            ->with('success', 'La entrega fue confirmada correctamente. La encomienda ya no aparece entre los retiros pendientes.');
+            ->with('success', 'La entrega fue confirmada correctamente. El movimiento quedó registrado en el seguimiento.');
+
+        if ($falloNotificacion) {
+            $respuesta->with(
+                'warning',
+                'La entrega quedó registrada, pero no fue posible enviar el correo al remitente. Revisa la dirección y la configuración del correo.'
+            );
+        }
+
+        return $respuesta;
     }
 
     /**
