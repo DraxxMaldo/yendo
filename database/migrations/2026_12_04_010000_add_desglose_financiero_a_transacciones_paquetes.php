@@ -15,7 +15,8 @@ return new class extends Migration
             $table->decimal('tarifa_destinatario', 10, 2)->nullable()->after('tarifa_remitente');
             $table->decimal('valor_contraentrega', 10, 2)->nullable()->after('tarifa_destinatario');
             $table->decimal('remuneracion_remitente', 10, 2)->nullable()->after('valor_contraentrega');
-            $table->decimal('comision_sucursal', 10, 2)->nullable()->after('remuneracion_remitente');
+            $table->string('estado_remuneracion', 20)->nullable()->after('remuneracion_remitente');
+            $table->decimal('comision_sucursal', 10, 2)->nullable()->after('estado_remuneracion');
             $table->unsignedBigInteger('id_establecimiento')->nullable()->after('comision_sucursal');
 
             $table->foreign('id_establecimiento', 'fk_transacciones_paquetes_establecimiento')
@@ -36,6 +37,7 @@ return new class extends Migration
                 'tarifa_destinatario',
                 'valor_contraentrega',
                 'remuneracion_remitente',
+                'estado_remuneracion',
                 'comision_sucursal',
                 'id_establecimiento',
             ]);
