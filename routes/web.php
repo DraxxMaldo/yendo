@@ -23,6 +23,7 @@ use App\Http\Controllers\EntregaEncomiendaController;
 use App\Http\Controllers\DevolucionRemitenteController;
 use App\Http\Controllers\RemuneracionRemitenteController;
 use App\Http\Controllers\DashboardAdminController;
+use App\Http\Controllers\DashboardAfiliadoController;
 
 
 // Definición de roles del sistema tal como lo maneja tu equipo
