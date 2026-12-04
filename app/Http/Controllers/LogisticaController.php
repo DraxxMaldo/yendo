@@ -831,7 +831,7 @@ class LogisticaController extends Controller
                     $datosNotificacion['estado_recepcion'] === 'Recibido con daño',
                     $datosNotificacion['observaciones']
                 ));
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 $falloNotificacion = true;
                 report($e);
             }
