@@ -359,7 +359,7 @@ class EntregaEncomiendaController extends Controller
                     $datosNotificacion['nombre_sucursal_destino'],
                     $datosNotificacion['fecha_entrega']
                 ));
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 $falloNotificacion = true;
                 report($e);
             }
