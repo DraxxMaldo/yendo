@@ -23,6 +23,7 @@ class TransaccionPaquete extends Model
         'tarifa_destinatario',
         'valor_contraentrega',
         'remuneracion_remitente',
+        'estado_remuneracion',
         'comision_sucursal',
         'id_establecimiento',
     ];
