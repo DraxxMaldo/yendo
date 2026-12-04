@@ -1,0 +1,292 @@
+@extends('layouts.layout')
+
+@section('titulo', 'Entregas pendientes | Yendo')
+
+@push('estilos')
+    <link rel="stylesheet" href="{{ asset('css/toast.css') }}">
+@endpush
+
+@section('contenido')
+    @include('layouts.toast')
+
+    <div class="container-fluid py-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+            <div>
+                <h2 class="font-weight-bold mb-1" style="color: var(--midnight-indigo);">
+                    <i class="fas fa-box-open mr-2" style="color: var(--accent-primary);"></i>
+                    Entregas pendientes de retiro
+                </h2>
+                <p class="text-muted mb-0">
+                    Encomiendas recibidas físicamente en <strong>{{ $establecimiento->nombre }}</strong>.
+                </p>
+            </div>
+        </div>
+
+        @if($errors->any())
+            <div class="alert alert-danger">
+                <strong>No se pudo completar la entrega:</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div class="card border-0 shadow-sm p-4 mb-4"
+             style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo) !important; border-radius: 10px;">
+            <form action="{{ route('entregas.index') }}" method="GET">
+                <div class="row align-items-end">
+                    <div class="col-md-8 mb-3 mb-md-0">
+                        <label class="font-weight-bold small text-uppercase text-secondary">
+                            Buscar por código de rastreo
+                        </label>
+                        <input type="text"
+                               name="buscar"
+                               class="form-control"
+                               placeholder="Ej. YND-ABC123"
+                               value="{{ $buscar }}">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn text-white font-weight-bold px-4 mr-2"
+                                style="background-color: var(--midnight-indigo);">
+                            <i class="fas fa-search mr-1"></i> Buscar
+                        </button>
+                        @if($buscar !== '')
+                            <a href="{{ route('entregas.index') }}" class="btn btn-outline-secondary font-weight-bold">
+                                Limpiar
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap">
+                <div>
+                    <span class="text-muted small text-uppercase font-weight-bold d-block">Pendientes de retiro</span>
+                    <h3 class="font-weight-bold mb-0" style="color: var(--midnight-indigo);">
+                        {{ $encomiendas->total() }}
+                        <small class="text-muted font-weight-normal">encomienda(s)</small>
+                    </h3>
+                </div>
+                <span class="badge badge-info px-3 py-2">Sucursal: {{ $establecimiento->nombre }}</span>
+            </div>
+        </div>
+
+        <div class="table-responsive bg-white shadow-sm rounded">
+            <table class="table table-hover table-striped mb-0">
+                <thead style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                    <tr>
+                        <th>Código de rastreo</th>
+                        <th>Remitente</th>
+                        <th>Origen</th>
+                        <th>Fecha de recepción</th>
+                        <th>Contraentrega</th>
+                        <th class="text-nowrap">Total a cobrar</th>
+                        <th class="text-center">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($encomiendas as $encomienda)
+                        @php
+                            $transaccionInicial = $encomienda->transaccionesPaquete->first();
+                            $montoCobrar = $transaccionInicial ? (float) $transaccionInicial->monto : null;
+                            $perfilRemitente = optional($encomienda->remitente)->perfil;
+                            $nombreRemitente = trim(
+                                ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+                            );
+                        @endphp
+                        <tr>
+                            <td class="font-weight-bold text-nowrap">{{ $encomienda->codigo_rastreo }}</td>
+                            <td>
+                                {{ $nombreRemitente !== '' ? $nombreRemitente : (optional($encomienda->remitente)->correo_electronico ?? 'N/D') }}
+                                <small class="d-block text-muted">
+                                    {{ optional($encomienda->remitente)->correo_electronico ?? 'Sin correo' }}
+                                </small>
+                            </td>
+                            <td>{{ optional($encomienda->origen)->nombre ?? 'N/D' }}</td>
+                            <td class="text-nowrap">
+                                {{ $encomienda->fecha_recepcion_destino
+                                    ? \Carbon\Carbon::parse($encomienda->fecha_recepcion_destino)->format('d/m/Y H:i')
+                                    : 'N/D' }}
+                            </td>
+                            <td>
+                                @if($encomienda->es_pago_contraentrega)
+                                    <span class="badge badge-warning text-dark">Sí</span>
+                                @else
+                                    <span class="badge badge-success">No</span>
+                                @endif
+                            </td>
+                            <td class="font-weight-bold text-nowrap">
+                                @if($montoCobrar !== null)
+                                    US$ {{ number_format($montoCobrar, 2) }}
+                                @else
+                                    <span class="text-danger">No disponible</span>
+                                @endif
+                            </td>
+                            <td class="text-center">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary font-weight-bold"
+                                        data-toggle="modal"
+                                        data-target="#entregaModal{{ $encomienda->id_encomienda }}">
+                                    <i class="fas fa-eye mr-1"></i> Revisar
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                                <h5 class="font-weight-bold text-secondary">No hay encomiendas pendientes de retiro</h5>
+                                <p class="text-muted mb-0">
+                                    @if($buscar !== '')
+                                        No encontramos ese código entre las encomiendas de {{ $establecimiento->nombre }}.
+                                    @else
+                                        Cuando una encomienda sea recibida en esta sucursal aparecerá aquí.
+                                    @endif
+                                </p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Los modales se mantienen fuera de la tabla para conservar una estructura HTML válida. --}}
+        @foreach($encomiendas as $encomienda)
+            @php
+                $transaccionInicial = $encomienda->transaccionesPaquete->first();
+                $montoCobrar = $transaccionInicial ? (float) $transaccionInicial->monto : null;
+                $perfilRemitente = optional($encomienda->remitente)->perfil;
+                $nombreRemitente = trim(
+                    ($perfilRemitente->nombres ?? '') . ' ' . ($perfilRemitente->apellidos ?? '')
+                );
+            @endphp
+
+            <div class="modal fade"
+                 id="entregaModal{{ $encomienda->id_encomienda }}"
+                 tabindex="-1"
+                 role="dialog"
+                 aria-labelledby="entregaModalTitulo{{ $encomienda->id_encomienda }}"
+                 aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+                    <div class="modal-content"
+                         style="background-color: var(--vanilla-cream); border: 2px solid var(--midnight-indigo); border-radius: 10px;">
+                        <div class="modal-header"
+                             style="background-color: var(--midnight-indigo); color: var(--vanilla-cream);">
+                            <div>
+                                <h5 class="modal-title font-weight-bold mb-1"
+                                    id="entregaModalTitulo{{ $encomienda->id_encomienda }}">
+                                    Confirmar entrega
+                                </h5>
+                                <small>{{ $encomienda->codigo_rastreo }}</small>
+                            </div>
+                            <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+
+                        <div class="modal-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="font-weight-bold text-uppercase text-secondary">Remitente</h6>
+                                    <p class="mb-1">
+                                        <strong>Nombre:</strong>
+                                        {{ $nombreRemitente !== '' ? $nombreRemitente : 'No disponible' }}
+                                    </p>
+                                    <p class="mb-1">
+                                        <strong>Correo:</strong>
+                                        {{ optional($encomienda->remitente)->correo_electronico ?? 'N/D' }}
+                                    </p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="font-weight-bold text-uppercase text-secondary">Datos de la encomienda</h6>
+                                    <p class="mb-1"><strong>Registro:</strong> {{ optional($encomienda->fecha_ingreso)->format('d/m/Y H:i') ?? 'N/D' }}</p>
+                                    <p class="mb-1">
+                                        <strong>Recepción en destino:</strong>
+                                        {{ $encomienda->fecha_recepcion_destino
+                                            ? \Carbon\Carbon::parse($encomienda->fecha_recepcion_destino)->format('d/m/Y H:i')
+                                            : 'N/D' }}
+                                    </p>
+                                    <p class="mb-1"><strong>Origen:</strong> {{ optional($encomienda->origen)->nombre ?? 'N/D' }}</p>
+                                    <p class="mb-1"><strong>Destino:</strong> {{ optional($encomienda->destino)->nombre ?? 'N/D' }}</p>
+                                </div>
+                                <div class="col-12"><hr></div>
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="font-weight-bold text-uppercase text-secondary">Información del envío</h6>
+                                    <p class="mb-1"><strong>Tipo:</strong> {{ optional($encomienda->tipoEnvio)->nombre_tipo ?? 'N/D' }}</p>
+                                    <p class="mb-1"><strong>Valor declarado:</strong> US$ {{ number_format((float) $encomienda->valor_declarado_producto, 2) }}</p>
+                                    <p class="mb-1">
+                                        <strong>Pago contraentrega:</strong>
+                                        {{ $encomienda->es_pago_contraentrega ? 'Sí' : 'No' }}
+                                    </p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="font-weight-bold text-uppercase text-secondary">Destinatario</h6>
+                                    <p class="text-muted mb-0">
+                                        El nombre del destinatario no está almacenado actualmente en la encomienda. El retiro se localiza mediante el código de rastreo.
+                                    </p>
+                                </div>
+                                <div class="col-12"><hr></div>
+                                <div class="col-12">
+                                    <div class="p-3 bg-white border rounded">
+                                        <small class="text-muted text-uppercase font-weight-bold d-block">Importe que debe cobrar</small>
+                                        @if($montoCobrar !== null)
+                                            <h3 class="font-weight-bold text-success mb-0">US$ {{ number_format($montoCobrar, 2) }}</h3>
+                                            <small class="text-muted">
+                                                Importe tomado del registro inicial de la encomienda. El desglose de cobros se incorporará en la siguiente tarea.
+                                            </small>
+                                        @else
+                                            <p class="text-danger mb-0">
+                                                No existe una transacción inicial para esta encomienda. No se puede confirmar la entrega hasta revisar su registro.
+                                            </p>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer d-block">
+                            @if($montoCobrar !== null)
+                                <form action="{{ route('entregas.confirmar', $encomienda->id_encomienda) }}"
+                                      method="POST"
+                                      onsubmit="this.fecha_dispositivo.value = new Date().toISOString(); return confirm('¿Confirmas que recibiste el importe mostrado y deseas registrar la entrega de esta encomienda?');">
+                                    @csrf
+                                    <input type="hidden" name="fecha_dispositivo" value="">
+                                    <div class="custom-control custom-checkbox mb-3">
+                                        <input type="checkbox"
+                                               class="custom-control-input"
+                                               id="confirmacionPago{{ $encomienda->id_encomienda }}"
+                                               name="confirmacion_pago"
+                                               value="1"
+                                               required>
+                                        <label class="custom-control-label font-weight-bold"
+                                               for="confirmacionPago{{ $encomienda->id_encomienda }}">
+                                            Confirmo que recibí del destinatario el importe indicado.
+                                        </label>
+                                    </div>
+                                    <div class="d-flex justify-content-end">
+                                        <button type="submit" class="btn font-weight-bold text-white"
+                                                style="background-color: var(--midnight-indigo);">
+                                            <i class="fas fa-check mr-1"></i> Confirmar pago y entrega
+                                        </button>
+                                    </div>
+                                </form>
+                            @else
+                                <button type="button" class="btn btn-secondary" disabled>
+                                    Entrega no disponible
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+
+        <div class="d-flex justify-content-center mt-4">
+            {{ $encomiendas->links('pagination::bootstrap-4') }}
+        </div>
+    </div>
+@endsection

@@ -261,6 +261,18 @@
                     @endif
 
 
+                    {{-- Menú Entregas pendientes (Visible para cajeros) --}}
+                    @if(Auth::check() && Auth::user()->id_rol == 4)
+                        <li class="nav-item" id="sidebar-item-entregas">
+                            <a href="{{ route('entregas.index') }}" id="sidebar-link-entregas" title="Entregas pendientes"
+                               class="nav-link {{ request()->routeIs('entregas.*') ? 'active' : '' }}"
+                               aria-current="{{ request()->routeIs('entregas.*') ? 'page' : 'false' }}">
+                                <i class="nav-icon fas fa-box-open" id="sidebar-icon-entregas" aria-hidden="true"></i>
+                                <p id="sidebar-label-entregas">Entregas pendientes</p>
+                            </a>
+                        </li>
+                    @endif
+
                     {{-- Menú Auditoría de Paquetes (Visible para cajeros --}}
                     @if(Auth::check() && Auth::user()->id_rol == 4)
                         <li class="nav-item" id="sidebar-item-auditoria-paquetes">

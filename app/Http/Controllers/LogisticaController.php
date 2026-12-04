@@ -67,6 +67,7 @@ class LogisticaController extends Controller
             // Solo paquetes cuyo último movimiento indica que están ingresados en esta sucursal.
             ->where('movimiento_actual.estado_fisico', 'Ingresado')
             ->where('movimiento_actual.id_establecimiento_actual', $establecimiento->id_establecimiento)
+            ->whereNull('encomiendas.fecha_entrega_destinatario')
             // Excluir paquetes reservados en viajes que todavía no han finalizado.
             ->whereNotExists(function ($subQuery) {
                 $subQuery->selectRaw('1')
@@ -298,6 +299,12 @@ class LogisticaController extends Controller
 
             foreach ($idsPaquetes as $idEncomienda) {
                 $encomienda = $encomiendas->get($idEncomienda);
+
+                if ($encomienda->fecha_entrega_destinatario !== null) {
+                    throw ValidationException::withMessages([
+                        'paquetes' => "La encomienda {$encomienda->codigo_rastreo} ya fue entregada al destinatario.",
+                    ]);
+                }
 
                 if ((int) $encomienda->id_establecimiento_destino !== (int) $sucursalDestino->id_establecimiento) {
                     throw ValidationException::withMessages([
@@ -1321,6 +1328,7 @@ class LogisticaController extends Controller
             ->with(['remitente.perfil', 'origen', 'destino'])
             ->where('movimiento_actual.estado_fisico', 'Ingresado')
             ->where('movimiento_actual.id_establecimiento_actual', $idEstablecimiento)
+            ->whereNull('encomiendas.fecha_entrega_destinatario')
             ->whereNotExists(function ($subQuery) {
                 $subQuery->selectRaw('1')
                     ->from('detalle_viaje_encomiendas as detalle_viaje')

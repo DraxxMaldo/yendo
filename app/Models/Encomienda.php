@@ -23,6 +23,8 @@ class Encomienda extends Model
         'es_pago_contraentrega',
         'valor_declarado_producto',
         'fecha_ingreso',
+        'fecha_entrega_destinatario',
+        'id_usuario_entrega_destinatario',
     ];
 
     protected $casts = [
@@ -34,6 +36,8 @@ class Encomienda extends Model
         'es_pago_contraentrega' => 'boolean',
         'valor_declarado_producto' => 'decimal:2', // Casting a decimal[cite: 3]
         'fecha_ingreso' => 'datetime',
+        'fecha_entrega_destinatario' => 'datetime',
+        'id_usuario_entrega_destinatario' => 'integer',
     ];
 
     public static function validaciones($id = null): array
@@ -89,6 +93,21 @@ class Encomienda extends Model
     public function historialMovimientos()
     {
         return $this->hasMany(HistorialMovimiento::class, 'id_encomienda', 'id_encomienda');
+    }
+
+    public function transaccionesPaquete()
+    {
+        return $this->hasMany(TransaccionPaquete::class, 'id_encomienda', 'id_encomienda')
+            ->orderBy('id_transaccion');
+    }
+
+    public function usuarioEntregaDestinatario()
+    {
+        return $this->belongsTo(
+            UsuarioCredencial::class,
+            'id_usuario_entrega_destinatario',
+            'id_usuario'
+        );
     }
 
     // LECTURA
